@@ -19,7 +19,7 @@ namespace {
     return false;
   }
 
-  auto run() -> int {
+  auto Run() -> int {
     auto eventName = [](Uint32 event_type) -> std::string_view {
       static std::string buffer;
       switch (event_type) {
@@ -172,7 +172,7 @@ int Application::Run(int argc, char* argv[]) {
 
   SetLoggingLevel(config->log_level);
 
-  int result = run();
+  int result = ::Run();
 
   spdlog::info("Exiting.");
 
