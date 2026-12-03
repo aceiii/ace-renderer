@@ -12,6 +12,12 @@ add_compile_definitions(TOML_EXCEPTIONS=0)
 
 set(SOURCE_FILES
     src/main.cpp
+    src/app_config_policy.cpp
+    src/app_config_policy.hpp
+    src/app_config.hpp
+    src/application.cpp
+    src/application.hpp
+    src/config_parser.hpp
 )
 
 include(cmake/imgui_club.cmake)
