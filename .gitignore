@@ -12,6 +12,7 @@ vcpkg_installed/
 
 # cmake
 cmake-build-*
+build-*
 CMakeUserPresets.json
 
 # executables
