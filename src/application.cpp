@@ -8,6 +8,11 @@
 #include <spdlog/spdlog.h>
 #include <SDL3/SDL.h>
 
+#include <imgui.h>
+#include <backends/imgui_impl_sdl3.h>
+#include <backends/imgui_impl_sdlrenderer3.h>
+
+
 namespace {
 
   bool SetLoggingLevel(const std::string &level_name) {
@@ -54,12 +59,22 @@ namespace {
       }
     };
 
-    auto fillWithNoise = [](SDL_Surface *surface) -> void {
-      for (int y = 0; y < surface->h; y++) {
-        for (int x = 0; x < surface->w; x++) {
-          const auto val = SDL_rand(256);
-          SDL_WriteSurfacePixel(surface, x, y, val, val, val, 255);
+    auto fillWithNoise = [](SDL_Texture *texture) -> void {
+      void *raw_pixels;
+      int pitch;
+      if (SDL_LockTexture(texture, nullptr, &raw_pixels, &pitch)) {
+        auto pixels = static_cast<uint32_t*>(raw_pixels);
+        int stride = pitch / sizeof(uint32_t);
+
+        for (int y = 0; y < texture->h; y++) {
+          for (int x = 0; x < texture->w; x++) {
+            const uint8_t val = SDL_rand(256);
+            // SDL_WriteSurfacePixel(surface, x, y, val, val, val, 255);
+            pixels[(y * stride) + x] = (val << 24) | (val << 16) | (val << 8) | 255;
+          }
         }
+
+        SDL_UnlockTexture(texture);
       }
     };
 
@@ -68,15 +83,21 @@ namespace {
       return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("Toy UI", 600, 400, SDL_WINDOW_RESIZABLE);
+    SDL_Window* window = SDL_CreateWindow("Toy UI", 600, 400, SDL_WINDOW_RESIZABLE);
     if (!window) {
       spdlog::error("Failed to create window: {}", SDL_GetError());
       return 1;
     }
 
-    SDL_Surface *surface = SDL_GetWindowSurface(window);
-    if (!surface) {
-      spdlog::error("Failed to get window surface: {}", SDL_GetError());
+    SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
+    if (!renderer) {
+      spdlog::error("Failed to create renderer: {}", SDL_GetError());
+      return 1;
+    }
+
+    SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
+    if (!texture) {
+      spdlog::error("Failed to create texture: {}", SDL_GetError());
       return 1;
     }
 
@@ -86,8 +107,20 @@ namespace {
 
     std::vector<SDL_Window*> child_windows;
 
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+
     while (!quit) {
       while (SDL_PollEvent(&event)) {
+        ImGui_ImplSDL3_ProcessEvent(&event);
         switch (event.type) {
           case SDL_EVENT_QUIT: quit = true; break;
           case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
@@ -100,14 +133,14 @@ namespace {
             break;
           }
           case SDL_EVENT_WINDOW_RESIZED:
-            SDL_DestroySurface(surface);
-            surface = SDL_GetWindowSurface(window);
+            // SDL_DestroySurface(surface);
+            // surface = SDL_GetWindowSurface(window);
             redraw = true;
             break;
           case SDL_EVENT_MOUSE_MOTION: redraw = true; break;
           case SDL_EVENT_KEY_UP:
             if (event.key.key == SDLK_N && event.key.mod & SDL_KMOD_GUI) {
-              if (SDL_Window *new_window = SDL_CreatePopupWindow(window, 150, 150, 300, 300, 0); !new_window) {
+              if (SDL_Window *new_window = SDL_CreatePopupWindow(window, 150, 150, 300, 300, SDL_WINDOW_TOOLTIP); !new_window) {
                 spdlog::error("Failed to create child window: {}", SDL_GetError());
               } else {
                 child_windows.push_back(new_window);
@@ -144,17 +177,32 @@ namespace {
 
       if (redraw) {
         // update
-        fillWithNoise(surface);
-        SDL_UpdateWindowSurface(window);
+        fillWithNoise(texture);
         redraw = false;
       }
+
+      ImGui_ImplSDL3_NewFrame();
+      ImGui_ImplSDLRenderer3_NewFrame();
+      ImGui::NewFrame();
+      ImGui::ShowDemoWindow();
+      ImGui::Render();
+
+      SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
+      SDL_RenderClear(renderer);
+      SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+      ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+      SDL_RenderPresent(renderer);
     }
+
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
 
     for (auto child_window: child_windows) {
       SDL_DestroyWindow(child_window);
     }
 
-    SDL_DestroySurface(surface);
+    SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
 
