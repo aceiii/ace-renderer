@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(sdl-cpp-template VERSION 0.0.1 LANGUAGES CXX)
+project(ace-renderer VERSION 0.0.1 LANGUAGES CXX)
 
 set(EXE_NAME main)
 
@@ -20,6 +20,7 @@ set(SOURCE_FILES
     src/config_parser.hpp
 )
 
+include(cmake/imgui.cmake)
 include(cmake/imgui_club.cmake)
 
 add_subdirectory(external/SDL EXCLUDE_FROM_ALL)
@@ -35,4 +36,4 @@ target_link_libraries(${EXE_NAME} PRIVATE spdlog::spdlog)
 target_link_libraries(${EXE_NAME} PRIVATE argparse::argparse)
 target_link_libraries(${EXE_NAME} PRIVATE magic_enum::magic_enum)
 target_link_libraries(${EXE_NAME} PRIVATE tomlplusplus::tomlplusplus)
-
+target_link_libraries(${EXE_NAME} PRIVATE imgui::imgui)
