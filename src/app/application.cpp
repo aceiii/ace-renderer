@@ -181,11 +181,17 @@ int Application::Run() {
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui::NewFrame();
     ImGui::ShowDemoWindow();
+
+    static bool show_scene = true;
+    if (ImGui::Begin("Scene", &show_scene)) {
+      ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
+    }
+    ImGui::End();
     ImGui::Render();
 
     SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
     SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, nullptr, nullptr);
+    // SDL_RenderTexture(renderer, texture, nullptr, nullptr);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
   }
