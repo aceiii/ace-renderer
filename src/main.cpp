@@ -1,7 +1,8 @@
-#include "application.hpp"
+#include "core/engine.hpp"
+#include "app/application.hpp"
 
 
 auto main(int argc, char* argv[]) -> int {
-  Application app;
-  return app.Run(argc, argv);
+  core::Engine engine;
+  return engine.Run<app::Application>(argc, argv);
 }

@@ -12,12 +12,15 @@ add_compile_definitions(TOML_EXCEPTIONS=0)
 
 set(SOURCE_FILES
     src/main.cpp
-    src/app_config_policy.cpp
-    src/app_config_policy.hpp
-    src/app_config.hpp
-    src/application.cpp
-    src/application.hpp
-    src/config_parser.hpp
+    src/core/base_application.hpp
+    src/core/config_parser.hpp
+    src/core/engine.cpp
+    src/core/engine.hpp
+    src/app/application.cpp
+    src/app/application.hpp
+    src/app/config_policy.cpp
+    src/app/config_policy.hpp
+    src/app/config.hpp
 )
 
 include(cmake/imgui.cmake)
