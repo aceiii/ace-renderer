@@ -100,8 +100,6 @@ int Application::Run() {
   bool quit = false;
   bool redraw = true;
 
-  std::vector<SDL_Window*> child_windows;
-
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
 
@@ -121,28 +119,15 @@ int Application::Run() {
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
           if (SDL_Window *window_to_destroy = SDL_GetWindowFromID(event.window.windowID); window_to_destroy == window) {
             quit = true;
-          } else {
-            std::erase(child_windows, window_to_destroy);
-            SDL_DestroyWindow(window_to_destroy);
           }
           break;
         }
         case SDL_EVENT_WINDOW_RESIZED:
-          // SDL_DestroySurface(surface);
-          // surface = SDL_GetWindowSurface(window);
           redraw = true;
           break;
         case SDL_EVENT_MOUSE_MOTION: redraw = true; break;
         case SDL_EVENT_KEY_UP:
-          if (event.key.key == SDLK_N && event.key.mod & SDL_KMOD_GUI) {
-            // if (SDL_Window *new_window = SDL_CreatePopupWindow(window, 150, 150, 300, 300, SDL_WINDOW_TOOLTIP); !new_window) {
-            if (SDL_Window *new_window = SDL_CreateWindow("new window", 150, 150, 0); !new_window) {
-              spdlog::error("Failed to create child window: {}", SDL_GetError());
-            } else {
-              child_windows.push_back(new_window);
-            }
-          }
-          else if (event.key.key == SDLK_S && event.key.mod & SDL_KMOD_GUI) {
+          if (event.key.key == SDLK_S && event.key.mod & SDL_KMOD_GUI) {
             SDL_ShowSaveFileDialog([] (void* userdata, const char* const *fileList, int filter) {
               auto current = fileList;
               auto file = *current;
@@ -172,7 +157,6 @@ int Application::Run() {
     }
 
     if (redraw) {
-      // update
       fillWithNoise(texture);
       redraw = false;
     }
@@ -191,7 +175,6 @@ int Application::Run() {
 
     SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
     SDL_RenderClear(renderer);
-    // SDL_RenderTexture(renderer, texture, nullptr, nullptr);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
   }
@@ -199,10 +182,6 @@ int Application::Run() {
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext();
-
-  for (auto child_window: child_windows) {
-    SDL_DestroyWindow(child_window);
-  }
 
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
