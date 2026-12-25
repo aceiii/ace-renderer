@@ -1,17 +1,21 @@
 #pragma once
 
-#include "../core/base_application.hpp"
+#include "platform/sdl_application.hpp"
 #include "config_policy.hpp"
 
 namespace app {
 
-  class Application : public core::BaseApplication {
+  class Application : public platform::SDLApplication {
   public:
     using ConfigPolicy = app::ConfigPolicy;
 
     Application(app::Config config);
 
-    int Run() override;
+    bool OnInitialize() override;
+    void OnUpdate(double delta_time) override;
+    void OnRender() override;
+    void OnCleanup() override;
+    void OnResize() override;
 
   private:
     app::Config config_;

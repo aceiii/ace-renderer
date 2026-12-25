@@ -21,6 +21,8 @@ set(SOURCE_FILES
     src/app/config_policy.cpp
     src/app/config_policy.hpp
     src/app/config.hpp
+    src/platform/sdl_application.cpp
+    src/platform/sdl_application.hpp
 )
 
 include(cmake/imgui.cmake)
@@ -33,6 +35,8 @@ add_subdirectory(external/magic_enum EXCLUDE_FROM_ALL)
 add_subdirectory(external/tomlplusplus EXCLUDE_FROM_ALL)
 
 add_executable(${EXE_NAME} ${SOURCE_FILES})
+
+target_include_directories(${EXE_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/src")
 
 target_link_libraries(${EXE_NAME} PRIVATE SDL3::SDL3)
 target_link_libraries(${EXE_NAME} PRIVATE spdlog::spdlog)

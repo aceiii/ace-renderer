@@ -13,8 +13,10 @@
 using namespace app;
 
 namespace {
+  SDL_Texture *texture = nullptr;
+  bool redraw = true;
 
-  auto eventName(Uint32 event_type) -> std::string_view {
+  auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
     switch (event_type) {
       case SDL_EVENT_QUIT: return "SDL_EVENT_QUIT";
@@ -48,7 +50,7 @@ namespace {
     }
   }
 
-  auto fillWithNoise(SDL_Texture *texture) -> void {
+  auto FillWithNoise(SDL_Texture *texture) -> void {
     void *raw_pixels;
     int pitch;
     if (SDL_LockTexture(texture, nullptr, &raw_pixels, &pitch)) {
@@ -72,120 +74,35 @@ Application::Application(app::Config config) : config_{std::move(config)}
 {
 }
 
-int Application::Run() {
-  if (!SDL_Init(SDL_INIT_VIDEO)) {
-    spdlog::error("Failed to initialize SDL: {}", SDL_GetError());
-    return 1;
+bool Application::OnInitialize() {
+  // texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
+  // if (!texture) {
+  //   spdlog::error("Failed to create texture: {}", SDL_GetError());
+  //   return false;
+  // }
+
+  return true;
+}
+
+void Application::OnUpdate(double delta_time) {
+  // if (redraw) {
+  //   FillWithNoise(texture);
+  //   redraw = false;
+  // }
+}
+
+void Application::OnRender() {
+  static bool show_scene = true;
+  if (ImGui::Begin("Scene", &show_scene)) {
+    // ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
   }
+  ImGui::End();
+}
 
-  SDL_Window* window = SDL_CreateWindow("Toy UI", 600, 400, SDL_WINDOW_RESIZABLE);
-  if (!window) {
-    spdlog::error("Failed to create window: {}", SDL_GetError());
-    return 1;
-  }
+void Application::OnCleanup() {
+  // SDL_DestroyTexture(texture);
+}
 
-  SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-  if (!renderer) {
-    spdlog::error("Failed to create renderer: {}", SDL_GetError());
-    return 1;
-  }
-
-  SDL_Texture *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
-  if (!texture) {
-    spdlog::error("Failed to create texture: {}", SDL_GetError());
-    return 1;
-  }
-
-  SDL_Event event;
-  bool quit = false;
-  bool redraw = true;
-
-  IMGUI_CHECKVERSION();
-  ImGui::CreateContext();
-
-  ImGuiIO& io = ImGui::GetIO();
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-  io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
-
-  ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
-  ImGui_ImplSDLRenderer3_Init(renderer);
-
-  while (!quit) {
-    while (SDL_PollEvent(&event)) {
-      ImGui_ImplSDL3_ProcessEvent(&event);
-      switch (event.type) {
-        case SDL_EVENT_QUIT: quit = true; break;
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
-          if (SDL_Window *window_to_destroy = SDL_GetWindowFromID(event.window.windowID); window_to_destroy == window) {
-            quit = true;
-          }
-          break;
-        }
-        case SDL_EVENT_WINDOW_RESIZED:
-          redraw = true;
-          break;
-        case SDL_EVENT_MOUSE_MOTION: redraw = true; break;
-        case SDL_EVENT_KEY_UP:
-          if (event.key.key == SDLK_S && event.key.mod & SDL_KMOD_GUI) {
-            SDL_ShowSaveFileDialog([] (void* userdata, const char* const *fileList, int filter) {
-              auto current = fileList;
-              auto file = *current;
-              while (file) {
-                spdlog::info("Selected files: {}", *current);
-                current++;
-                file = *current;
-              }
-            }, static_cast<void*>(window), window, nullptr, 0, nullptr);
-          }
-          else if (event.key.key == SDLK_O && event.key.mod & SDL_KMOD_GUI) {
-            SDL_ShowOpenFileDialog([] (void* userdata, const char* const *fileList, int filter) {
-              auto current = fileList;
-              auto file = *current;
-              while (file) {
-                spdlog::info("Selected files: {}", *current);
-                current++;
-                file = *current;
-              }
-            }, static_cast<void*>(window), window, nullptr, 0, nullptr, true);
-          }
-          break;
-        default:
-          spdlog::info("Unhandled event: {}", eventName(event.type));
-          break;
-      }
-    }
-
-    if (redraw) {
-      fillWithNoise(texture);
-      redraw = false;
-    }
-
-    ImGui_ImplSDL3_NewFrame();
-    ImGui_ImplSDLRenderer3_NewFrame();
-    ImGui::NewFrame();
-    ImGui::ShowDemoWindow();
-
-    static bool show_scene = true;
-    if (ImGui::Begin("Scene", &show_scene)) {
-      ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
-    }
-    ImGui::End();
-    ImGui::Render();
-
-    SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
-    SDL_RenderClear(renderer);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
-    SDL_RenderPresent(renderer);
-  }
-
-  ImGui_ImplSDLRenderer3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
-  ImGui::DestroyContext();
-
-  SDL_DestroyRenderer(renderer);
-  SDL_DestroyWindow(window);
-  SDL_Quit();
-
-  return 0;
+void Application::OnResize() {
+  redraw = true;
 }
