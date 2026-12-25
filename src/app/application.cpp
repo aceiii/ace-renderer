@@ -7,8 +7,6 @@
 #include <SDL3/SDL.h>
 
 #include <imgui.h>
-#include <backends/imgui_impl_sdl3.h>
-#include <backends/imgui_impl_sdlrenderer3.h>
 
 using namespace app;
 
@@ -60,7 +58,6 @@ namespace {
       for (int y = 0; y < texture->h; y++) {
         for (int x = 0; x < texture->w; x++) {
           const uint8_t val = SDL_rand(256);
-          // SDL_WriteSurfacePixel(surface, x, y, val, val, val, 255);
           pixels[(y * stride) + x] = (val << 24) | (val << 16) | (val << 8) | 255;
         }
       }
@@ -75,32 +72,32 @@ Application::Application(app::Config config) : config_{std::move(config)}
 }
 
 bool Application::OnInitialize() {
-  // texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
-  // if (!texture) {
-  //   spdlog::error("Failed to create texture: {}", SDL_GetError());
-  //   return false;
-  // }
+  texture = SDL_CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
+  if (!texture) {
+    spdlog::error("Failed to create texture: {}", SDL_GetError());
+    return false;
+  }
 
   return true;
 }
 
 void Application::OnUpdate(double delta_time) {
-  // if (redraw) {
-  //   FillWithNoise(texture);
-  //   redraw = false;
-  // }
+  if (redraw) {
+    FillWithNoise(texture);
+    redraw = false;
+  }
 }
 
 void Application::OnRender() {
   static bool show_scene = true;
   if (ImGui::Begin("Scene", &show_scene)) {
-    // ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
+    ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
   }
   ImGui::End();
 }
 
 void Application::OnCleanup() {
-  // SDL_DestroyTexture(texture);
+  SDL_DestroyTexture(texture);
 }
 
 void Application::OnResize() {

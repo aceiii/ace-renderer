@@ -74,6 +74,10 @@ int SDLApplication::Run() {
   return 0;
 }
 
+SDL_Renderer* SDLApplication::GetRenderer() const {
+  return context_->renderer;
+}
+
 bool SDLApplication::Initialize() {
   context_ = std::make_unique<SDLApplication::Context>();
 
@@ -82,16 +86,16 @@ bool SDLApplication::Initialize() {
     return false;
   }
 
-  SDL_Window* window = SDL_CreateWindow("Toy UI", 600, 400, SDL_WINDOW_RESIZABLE);
-  if (!window) {
+  context_->window = SDL_CreateWindow("Toy UI", 1200, 800, SDL_WINDOW_RESIZABLE);
+  if (!context_->window) {
     spdlog::error("Failed to create window: {}", SDL_GetError());
     return false;
   }
 
-  SDL_RaiseWindow(window);
+  SDL_RaiseWindow(context_->window);
 
-  SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
-  if (!renderer) {
+  context_->renderer = SDL_CreateRenderer(context_->window, nullptr);
+  if (!context_->renderer) {
     spdlog::error("Failed to create renderer: {}", SDL_GetError());
     return false;
   }
@@ -104,8 +108,8 @@ bool SDLApplication::Initialize() {
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
   io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
 
-  ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
-  ImGui_ImplSDLRenderer3_Init(renderer);
+  ImGui_ImplSDL3_InitForSDLRenderer(context_->window, context_->renderer);
+  ImGui_ImplSDLRenderer3_Init(context_->renderer);
 
   return OnInitialize();
 }

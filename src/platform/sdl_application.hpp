@@ -4,6 +4,7 @@
 
 #include <memory>
 
+struct SDL_Renderer;
 
 namespace platform {
 
@@ -28,6 +29,9 @@ namespace platform {
 
     virtual void OnResize() {}
     virtual void OnMouseMove(MouseMoveEvent event) {}
+
+  protected:
+    SDL_Renderer* GetRenderer() const;
 
   private:
     bool Initialize();
