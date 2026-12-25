@@ -32,6 +32,8 @@ namespace platform {
 
   protected:
     SDL_Renderer* GetRenderer() const;
+    void BeginImguiFrame();
+    void EndImguiFrame();
 
   private:
     bool Initialize();

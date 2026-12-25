@@ -78,6 +78,17 @@ SDL_Renderer* SDLApplication::GetRenderer() const {
   return context_->renderer;
 }
 
+void SDLApplication::BeginImguiFrame() {
+  ImGui_ImplSDL3_NewFrame();
+  ImGui_ImplSDLRenderer3_NewFrame();
+  ImGui::NewFrame();
+}
+
+void SDLApplication::EndImguiFrame() {
+  ImGui::Render();
+  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), context_->renderer);
+}
+
 bool SDLApplication::Initialize() {
   context_ = std::make_unique<SDLApplication::Context>();
 
@@ -186,17 +197,13 @@ void SDLApplication::Update(double delta_time) {
 }
 
 void SDLApplication::Render() {
-    ImGui_ImplSDL3_NewFrame();
-    ImGui_ImplSDLRenderer3_NewFrame();
-    ImGui::NewFrame();
+  SDL_SetRenderDrawColor(context_->renderer, 30, 30, 30, 255);
+  SDL_RenderClear(context_->renderer);
 
-    OnRender();
+  OnRender();
 
-    ImGui::Render();
-    SDL_SetRenderDrawColor(context_->renderer, 30, 30, 30, 255);
-    SDL_RenderClear(context_->renderer);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), context_->renderer);
-    SDL_RenderPresent(context_->renderer);
+
+  SDL_RenderPresent(context_->renderer);
 }
 
 void SDLApplication::Cleanup() {

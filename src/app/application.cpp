@@ -1,17 +1,27 @@
 #include "application.hpp"
 
+#include <expected>
 #include <iostream>
 #include <argparse/argparse.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <spdlog/spdlog.h>
 #include <SDL3/SDL.h>
-
 #include <imgui.h>
+
 
 using namespace app;
 
+struct SDLTextureDeleter {
+  void operator()(SDL_Texture* texture) {
+    SDL_DestroyTexture(texture);
+  }
+};
+
+using Texture = std::unique_ptr<SDL_Texture, SDLTextureDeleter>;
+
 namespace {
-  SDL_Texture *texture = nullptr;
+  Texture bg_texture = nullptr;
+  Texture texture = nullptr;
   bool redraw = true;
 
   auto EventName(Uint32 event_type) -> std::string_view {
@@ -65,6 +75,14 @@ namespace {
       SDL_UnlockTexture(texture);
     }
   };
+
+  auto CreateTexture(SDL_Renderer* renderer, SDL_PixelFormat pixel_format, SDL_TextureAccess texture_access, int width, int height) -> std::expected<Texture, std::string> {
+    SDL_Texture* texture = SDL_CreateTexture(renderer, pixel_format, texture_access, width, height);
+    if (!texture) {
+      return std::unexpected{std::format("Failed to create texture: {}", SDL_GetError())};
+    }
+    return Texture{texture};
+  }
 }
 
 Application::Application(app::Config config) : config_{std::move(config)}
@@ -72,32 +90,55 @@ Application::Application(app::Config config) : config_{std::move(config)}
 }
 
 bool Application::OnInitialize() {
-  texture = SDL_CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400);
-  if (!texture) {
-    spdlog::error("Failed to create texture: {}", SDL_GetError());
+  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 16, 16); !res) {
+    spdlog::error("bg_texture: {}", res.error());
     return false;
+  } else {
+    bg_texture = std::move(*res);
   }
+
+  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400); !res) {
+    spdlog::error("texture: {}", res.error());
+    return false;
+  } else {
+    texture = std::move(*res);
+  }
+
+  SDL_SetRenderTarget(GetRenderer(), bg_texture.get());
+  SDL_SetRenderDrawColor(GetRenderer(), 21, 23, 24, 255);
+  SDL_RenderClear(GetRenderer());
+  SDL_SetRenderDrawColor(GetRenderer(), 51, 53, 54, 128);
+  SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 0.5f, 15.5f);
+  SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 15.5f, 0.5f);
+  SDL_SetRenderTarget(GetRenderer(), nullptr);
 
   return true;
 }
 
 void Application::OnUpdate(double delta_time) {
   if (redraw) {
-    FillWithNoise(texture);
+    FillWithNoise(texture.get());
     redraw = false;
   }
 }
 
 void Application::OnRender() {
-  static bool show_scene = true;
-  if (ImGui::Begin("Scene", &show_scene)) {
-    ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
+  SDL_RenderTextureTiled(GetRenderer(), bg_texture.get(), nullptr, 1.0, nullptr);
+
+  BeginImguiFrame();
+  {
+    static bool show_scene = true;
+    if (ImGui::Begin("Scene", &show_scene)) {
+      ImGui::Image((ImTextureID)(intptr_t)texture.get(), ImVec2((float)texture->w, (float)texture->h));
+    }
+    ImGui::End();
   }
-  ImGui::End();
+  EndImguiFrame();
 }
 
 void Application::OnCleanup() {
-  SDL_DestroyTexture(texture);
+  bg_texture = nullptr;
+  texture = nullptr;
 }
 
 void Application::OnResize() {
