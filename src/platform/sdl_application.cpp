@@ -62,18 +62,16 @@ SDLApplication::SDLApplication() {
 SDLApplication::~SDLApplication() {
 }
 
-int SDLApplication::Run()
-{
-    if (!Initialize())
-    {
-        Cleanup();
-        return 1;
-    }
+int SDLApplication::Run() {
+  if (!Initialize()) {
+      Cleanup();
+      return 1;
+  }
 
-    MainLoop();
-    Cleanup();
+  MainLoop();
+  Cleanup();
 
-    return 0;
+  return 0;
 }
 
 bool SDLApplication::Initialize() {
@@ -89,6 +87,8 @@ bool SDLApplication::Initialize() {
     spdlog::error("Failed to create window: {}", SDL_GetError());
     return false;
   }
+
+  SDL_RaiseWindow(window);
 
   SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
   if (!renderer) {
@@ -140,7 +140,14 @@ void SDLApplication::Update(double delta_time) {
       case SDL_EVENT_WINDOW_RESIZED:
         OnResize();
         break;
-      case SDL_EVENT_MOUSE_MOTION: break; //redraw = true; break;
+      case SDL_EVENT_MOUSE_MOTION:
+        OnMouseMove(MouseMoveEvent{
+          .x = event.motion.x,
+          .y = event.motion.y,
+          .dx = event.motion.xrel,
+          .dy = event.motion.xrel,
+        });
+        break;
       case SDL_EVENT_KEY_UP:
         if (event.key.key == SDLK_S && event.key.mod & SDL_KMOD_GUI) {
           SDL_ShowSaveFileDialog([] (void* userdata, const char* const *fileList, int filter) {
@@ -178,13 +185,6 @@ void SDLApplication::Render() {
     ImGui_ImplSDL3_NewFrame();
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui::NewFrame();
-
-
-    // ImGui::ShowDemoWindow();
-    // static bool show_scene = true;
-    // if (ImGui::Begin("Scene", &show_scene)) {
-    //   ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture->w, (float)texture->h));
-    // }
 
     OnRender();
 

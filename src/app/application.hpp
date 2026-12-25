@@ -16,6 +16,7 @@ namespace app {
     void OnRender() override;
     void OnCleanup() override;
     void OnResize() override;
+    void OnMouseMove(platform::MouseMoveEvent event) override;
 
   private:
     app::Config config_;

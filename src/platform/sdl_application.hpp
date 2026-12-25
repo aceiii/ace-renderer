@@ -7,6 +7,13 @@
 
 namespace platform {
 
+  struct MouseMoveEvent{
+    float x;
+    float y;
+    float dx;
+    float dy;
+  };
+
   class SDLApplication : public core::BaseApplication {
   public:
     SDLApplication();
@@ -20,6 +27,7 @@ namespace platform {
     virtual void OnCleanup() = 0;
 
     virtual void OnResize() {}
+    virtual void OnMouseMove(MouseMoveEvent event) {}
 
   private:
     bool Initialize();

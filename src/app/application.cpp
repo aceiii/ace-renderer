@@ -106,3 +106,7 @@ void Application::OnCleanup() {
 void Application::OnResize() {
   redraw = true;
 }
+
+void Application::OnMouseMove(platform::MouseMoveEvent event) {
+  redraw = true;
+}
