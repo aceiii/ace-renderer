@@ -62,7 +62,15 @@ namespace {
         }
       }
     });
-  };
+  }
+
+  auto Line(TextureRenderer& texture_renderer, int ax, int ay, int bx, int by, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    for (float t = 0.0f; t < 1.0f; t += 0.02f) {
+      int x = std::round(ax + (bx - ax) * t);
+      int y = std::round(ay + (by - ay) * t);
+      texture_renderer.Plot(x, y, r, g, b, a);
+    }
+  }
 
   auto DrawTriangle(TextureRenderer& texture_renderer) -> void {
     texture_renderer.BeginDrawing([](TextureRenderer& renderer, int width, int height) {
@@ -71,6 +79,11 @@ namespace {
       int cx = 62, cy = 53;
 
       renderer.Fill(0, 0, 0, 255);
+
+      Line(renderer, ax, ay, bx, by, 64, 128, 255, 255);
+      Line(renderer, cx, cy, bx, by, 0, 255, 0, 255);
+      Line(renderer, cx, cy, ax, ay, 255, 200, 0, 255);
+      Line(renderer, ax, ay, cx, cy, 255, 0, 0, 255);
 
       renderer.Plot(ax, ay, 255, 255, 255, 255);
       renderer.Plot(bx, by, 255, 255, 255, 255);
