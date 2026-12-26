@@ -63,6 +63,20 @@ namespace {
       }
     });
   };
+
+  auto DrawTriangle(TextureRenderer& texture_renderer) -> void {
+    texture_renderer.BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      int ax =  7, ay =  3;
+      int bx = 12, by = 37;
+      int cx = 62, cy = 53;
+
+      renderer.Fill(0, 0, 0, 255);
+
+      renderer.Plot(ax, ay, 255, 255, 255, 255);
+      renderer.Plot(bx, by, 255, 255, 255, 255);
+      renderer.Plot(cx, cy, 255, 255, 255, 255);
+    });
+  }
 }
 
 Application::Application(app::Config config) : config_{std::move(config)}
@@ -97,7 +111,8 @@ bool Application::OnInitialize() {
 
 void Application::OnUpdate(double delta_time) {
   if (redraw) {
-    FillWithNoise(*texture_renderer);
+    // FillWithNoise(*texture_renderer);
+    DrawTriangle(*texture_renderer);
     redraw = false;
   }
 }

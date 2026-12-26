@@ -57,6 +57,17 @@ SDL_Texture* TextureRenderer::GetTexture() const {
   return texture_.get();
 }
 
+void TextureRenderer::Fill(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+  const int width = texture_->w;
+  const int height = texture_->h;
+
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      context_->pixels[(y * context_->stride) + x] = (r << 24) | (g << 16) | (b << 8) | a;
+    }
+  }
+}
+
 void TextureRenderer::Plot(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
   context_->pixels[(y * context_->stride) + x] = (r << 24) | (g << 16) | (b << 8) | a;
 }
