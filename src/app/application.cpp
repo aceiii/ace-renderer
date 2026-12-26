@@ -12,7 +12,7 @@
 using namespace app;
 
 struct SDLTextureDeleter {
-  void operator()(SDL_Texture* texture) {
+  void operator()(SDL_Texture* texture) const {
     SDL_DestroyTexture(texture);
   }
 };
@@ -58,21 +58,21 @@ namespace {
     }
   }
 
-  auto FillWithNoise(SDL_Texture *texture) -> void {
+  auto FillWithNoise(SDL_Texture& texture) -> void {
     void *raw_pixels;
     int pitch;
-    if (SDL_LockTexture(texture, nullptr, &raw_pixels, &pitch)) {
+    if (SDL_LockTexture(&texture, nullptr, &raw_pixels, &pitch)) {
       auto pixels = static_cast<uint32_t*>(raw_pixels);
       int stride = pitch / sizeof(uint32_t);
 
-      for (int y = 0; y < texture->h; y++) {
-        for (int x = 0; x < texture->w; x++) {
+      for (int y = 0; y < texture.h; y++) {
+        for (int x = 0; x < texture.w; x++) {
           const uint8_t val = SDL_rand(256);
           pixels[(y * stride) + x] = (val << 24) | (val << 16) | (val << 8) | 255;
         }
       }
 
-      SDL_UnlockTexture(texture);
+      SDL_UnlockTexture(&texture);
     }
   };
 
@@ -97,7 +97,7 @@ bool Application::OnInitialize() {
     bg_texture = std::move(*res);
   }
 
-  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 600, 400); !res) {
+  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 128, 128); !res) {
     spdlog::error("texture: {}", res.error());
     return false;
   } else {
@@ -117,7 +117,7 @@ bool Application::OnInitialize() {
 
 void Application::OnUpdate(double delta_time) {
   if (redraw) {
-    FillWithNoise(texture.get());
+    FillWithNoise(*texture);
     redraw = false;
   }
 }
@@ -129,7 +129,9 @@ void Application::OnRender() {
   {
     static bool show_scene = true;
     if (ImGui::Begin("Scene", &show_scene)) {
-      ImGui::Image((ImTextureID)(intptr_t)texture.get(), ImVec2((float)texture->w, (float)texture->h));
+      ImDrawList* draw_list = ImGui::GetWindowDrawList();
+      draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
+      ImGui::Image((ImTextureID)(intptr_t)texture.get(), ImVec2(texture->w * 4.0f, texture->h * 4.0f));
     }
     ImGui::End();
   }
