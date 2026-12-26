@@ -1,4 +1,6 @@
 #include "application.hpp"
+#include "app/texture.hpp"
+#include "app/texture_renderer.hpp"
 
 #include <expected>
 #include <iostream>
@@ -11,17 +13,10 @@
 
 using namespace app;
 
-struct SDLTextureDeleter {
-  void operator()(SDL_Texture* texture) const {
-    SDL_DestroyTexture(texture);
-  }
-};
-
-using Texture = std::unique_ptr<SDL_Texture, SDLTextureDeleter>;
-
 namespace {
   Texture bg_texture = nullptr;
-  Texture texture = nullptr;
+  std::unique_ptr<TextureRenderer> texture_renderer;
+
   bool redraw = true;
 
   auto EventName(Uint32 event_type) -> std::string_view {
@@ -58,31 +53,16 @@ namespace {
     }
   }
 
-  auto FillWithNoise(SDL_Texture& texture) -> void {
-    void *raw_pixels;
-    int pitch;
-    if (SDL_LockTexture(&texture, nullptr, &raw_pixels, &pitch)) {
-      auto pixels = static_cast<uint32_t*>(raw_pixels);
-      int stride = pitch / sizeof(uint32_t);
-
-      for (int y = 0; y < texture.h; y++) {
-        for (int x = 0; x < texture.w; x++) {
+  auto FillWithNoise(TextureRenderer& texture_renderer) -> void {
+    texture_renderer.BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
           const uint8_t val = SDL_rand(256);
-          pixels[(y * stride) + x] = (val << 24) | (val << 16) | (val << 8) | 255;
+          renderer.Plot(x, y, val, val, val, 255);
         }
       }
-
-      SDL_UnlockTexture(&texture);
-    }
+    });
   };
-
-  auto CreateTexture(SDL_Renderer* renderer, SDL_PixelFormat pixel_format, SDL_TextureAccess texture_access, int width, int height) -> std::expected<Texture, std::string> {
-    SDL_Texture* texture = SDL_CreateTexture(renderer, pixel_format, texture_access, width, height);
-    if (!texture) {
-      return std::unexpected{std::format("Failed to create texture: {}", SDL_GetError())};
-    }
-    return Texture{texture};
-  }
 }
 
 Application::Application(app::Config config) : config_{std::move(config)}
@@ -90,18 +70,18 @@ Application::Application(app::Config config) : config_{std::move(config)}
 }
 
 bool Application::OnInitialize() {
-  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, 16, 16); !res) {
+  if (auto res = CreateRenderTarget(GetRenderer(), 16, 16); !res) {
     spdlog::error("bg_texture: {}", res.error());
     return false;
   } else {
     bg_texture = std::move(*res);
   }
 
-  if (auto res = CreateTexture(GetRenderer(), SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, 128, 128); !res) {
+  if (auto res = CreateTexture(GetRenderer(), 128, 128); !res) {
     spdlog::error("texture: {}", res.error());
     return false;
   } else {
-    texture = std::move(*res);
+    texture_renderer = std::make_unique<TextureRenderer>(std::move(*res));
   }
 
   SDL_SetRenderTarget(GetRenderer(), bg_texture.get());
@@ -117,7 +97,7 @@ bool Application::OnInitialize() {
 
 void Application::OnUpdate(double delta_time) {
   if (redraw) {
-    FillWithNoise(*texture);
+    FillWithNoise(*texture_renderer);
     redraw = false;
   }
 }
@@ -131,7 +111,7 @@ void Application::OnRender() {
     if (ImGui::Begin("Scene", &show_scene)) {
       ImDrawList* draw_list = ImGui::GetWindowDrawList();
       draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-      ImGui::Image((ImTextureID)(intptr_t)texture.get(), ImVec2(texture->w * 4.0f, texture->h * 4.0f));
+      ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
     }
     ImGui::End();
   }
@@ -140,7 +120,7 @@ void Application::OnRender() {
 
 void Application::OnCleanup() {
   bg_texture = nullptr;
-  texture = nullptr;
+  texture_renderer = nullptr;
 }
 
 void Application::OnResize() {
