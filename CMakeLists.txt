@@ -21,6 +21,7 @@ set(SOURCE_FILES
     src/app/config_policy.cpp
     src/app/config_policy.hpp
     src/app/config.hpp
+    src/app/timer.hpp
     src/app/texture_renderer.cpp
     src/app/texture_renderer.hpp
     src/app/texture.cpp

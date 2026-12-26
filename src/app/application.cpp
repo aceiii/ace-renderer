@@ -1,4 +1,5 @@
 #include "application.hpp"
+#include "app/timer.hpp"
 #include "app/texture.hpp"
 #include "app/texture_renderer.hpp"
 
@@ -17,11 +18,13 @@ namespace {
   Texture bg_texture = nullptr;
   std::unique_ptr<TextureRenderer> texture_renderer;
 
-  bool redraw = true;
-
   std::array<double, 10> fps_queue;
   int fps_idx = 0;
   float fps = 0.0f;
+
+  int num_lines = 2<<20;
+  double draw_time = 0.0;
+  bool redraw = true;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -122,6 +125,17 @@ namespace {
     renderer.Plot(bx, by, 255, 255, 255, 255);
     renderer.Plot(cx, cy, 255, 255, 255, 255);
   }
+
+  auto FillWithRandomLines(TextureRenderer& renderer) -> void {
+    std::srand(std::time(nullptr));
+    for (int i = 0; i < num_lines; ++i) {
+      int ax = rand() % renderer.GetWidth();
+      int ay = rand() % renderer.GetHeight();
+      int bx = rand() % renderer.GetWidth();
+      int by = rand() % renderer.GetHeight();
+      Line(renderer, ax, ay, bx, by, rand() % 255, rand() % 255, rand() % 255, rand() % 255);
+    }
+  }
 }
 
 Application::Application(app::Config config) : config_{std::move(config)}
@@ -167,9 +181,13 @@ void Application::OnUpdate(double delta_time) {
   fps = 1.0 / (fps_sum / fps_queue.size());
 
   if (redraw) {
+    static Timer timer;
     texture_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      timer.Zero();
       // FillWithNoise(*texture_renderer);
-      DrawTriangle(*texture_renderer);
+      // DrawTriangle(*texture_renderer);
+      FillWithRandomLines(*texture_renderer);
+      draw_time = timer.Duration();
     });
     redraw = false;
   }
@@ -183,10 +201,17 @@ void Application::OnRender() {
     static bool show_scene = true;
     if (ImGui::Begin("Scene", &show_scene)) {
       ImGui::Text("FPS: %6.1f", fps);
-
+      ImGui::NewLine();
+      ImGui::Text("Draw time: %.8lfs", draw_time);
       ImDrawList* draw_list = ImGui::GetWindowDrawList();
       draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
       ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
+      ImGui::NewLine();
+
+      ImGui::SliderInt("Lines", &num_lines, 1024, 2<<24);
+      if (ImGui::Button("Redraw")) {
+        redraw = true;
+      }
     }
     ImGui::End();
   }
@@ -199,9 +224,9 @@ void Application::OnCleanup() {
 }
 
 void Application::OnResize() {
-  redraw = true;
+  // redraw = true;
 }
 
 void Application::OnMouseMove(platform::MouseMoveEvent event) {
-  redraw = true;
+  // redraw = true;
 }
