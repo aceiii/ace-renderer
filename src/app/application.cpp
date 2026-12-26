@@ -65,8 +65,19 @@ namespace {
   }
 
   auto Line(TextureRenderer& texture_renderer, int ax, int ay, int bx, int by, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
-    for (float t = 0.0f; t < 1.0f; t += 0.02f) {
-      int x = std::round(ax + (bx - ax) * t);
+    // for (float t = 0.0f; t < 1.0f; t += 0.02f) {
+    //   int x = std::round(ax + (bx - ax) * t);
+    //   int y = std::round(ay + (by - ay) * t);
+    //   texture_renderer.Plot(x, y, r, g, b, a);
+    // }
+
+    if (ax > bx) {
+      std::swap(ax, by);
+      std::swap(ay, by);
+    }
+
+    for (int x = ax; x <= bx; ++x) {
+      float t = (x - ax) / static_cast<float>(bx - ax);
       int y = std::round(ay + (by - ay) * t);
       texture_renderer.Plot(x, y, r, g, b, a);
     }
@@ -104,11 +115,13 @@ bool Application::OnInitialize() {
     bg_texture = std::move(*res);
   }
 
-  if (auto res = CreateTexture(GetRenderer(), 128, 128); !res) {
+  if (auto res = CreateTexture(GetRenderer(), 64, 64); !res) {
     spdlog::error("texture: {}", res.error());
     return false;
   } else {
-    texture_renderer = std::make_unique<TextureRenderer>(std::move(*res));
+    texture_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
+      .flip_y = true,
+    });
   }
 
   SDL_SetRenderTarget(GetRenderer(), bg_texture.get());

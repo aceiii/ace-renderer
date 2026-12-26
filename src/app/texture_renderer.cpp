@@ -9,7 +9,9 @@ struct TextureRenderer::Context {
   int stride;
 };
 
-TextureRenderer::TextureRenderer(Texture&& texture) : texture_{std::move(texture)} {
+TextureRenderer::TextureRenderer(Texture&& texture, TextureRenderer::Config config)
+  : texture_{std::move(texture)}, config_{std::move(config)}
+{
 }
 
 TextureRenderer::~TextureRenderer() {
@@ -63,11 +65,11 @@ void TextureRenderer::Fill(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
 
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
-      context_->pixels[(y * context_->stride) + x] = (r << 24) | (g << 16) | (b << 8) | a;
+      Plot(x, y, r, g, b, a);
     }
   }
 }
 
 void TextureRenderer::Plot(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-  context_->pixels[(y * context_->stride) + x] = (r << 24) | (g << 16) | (b << 8) | a;
+  context_->pixels[((config_.flip_y ? (texture_->h - y - 1) : y) * context_->stride) + x] = (r << 24) | (g << 16) | (b << 8) | a;
 }

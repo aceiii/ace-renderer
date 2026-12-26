@@ -8,10 +8,14 @@
 
 class TextureRenderer {
 public:
+  struct Config {
+    bool flip_y;
+  };
+
   using DrawingCallback = std::function<void(TextureRenderer& renderer, int width, int height)>;
 
   TextureRenderer() = delete;
-  TextureRenderer(Texture&& texture);
+  TextureRenderer(Texture&& texture, Config config);
   ~TextureRenderer();
 
   void BeginDrawing(DrawingCallback callback);
@@ -31,4 +35,5 @@ private:
   std::unique_ptr<Context> context_;
 
   Texture texture_;
+  Config config_;
 };
