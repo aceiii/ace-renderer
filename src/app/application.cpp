@@ -19,6 +19,10 @@ namespace {
 
   bool redraw = true;
 
+  std::array<double, 10> fps_queue;
+  int fps_idx = 0;
+  float fps = 0.0f;
+
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
     switch (event_type) {
@@ -53,53 +57,70 @@ namespace {
     }
   }
 
-  auto FillWithNoise(TextureRenderer& texture_renderer) -> void {
-    texture_renderer.BeginDrawing([](TextureRenderer& renderer, int width, int height) {
-      for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-          const uint8_t val = SDL_rand(256);
-          renderer.Plot(x, y, val, val, val, 255);
-        }
+  auto FillWithNoise(TextureRenderer& renderer) -> void {
+    for (int y = 0; y < renderer.GetHeight(); y++) {
+      for (int x = 0; x < renderer.GetWidth(); x++) {
+        const uint8_t val = SDL_rand(256);
+        renderer.Plot(x, y, val, val, val, 255);
       }
-    });
+    }
   }
 
-  auto Line(TextureRenderer& texture_renderer, int ax, int ay, int bx, int by, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+  auto Line(TextureRenderer& renderer, int ax, int ay, int bx, int by, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    // // NOTE: first attempt
     // for (float t = 0.0f; t < 1.0f; t += 0.02f) {
     //   int x = std::round(ax + (bx - ax) * t);
     //   int y = std::round(ay + (by - ay) * t);
-    //   texture_renderer.Plot(x, y, r, g, b, a);
+    //   renderer.Plot(x, y, r, g, b, a);
     // }
 
+    // // NOTE: second attempt
+    // if (ax > bx) {
+    //   std::swap(ax, bx);
+    //   std::swap(ay, by);
+    // }
+    // for (int x = ax; x <= bx; ++x) {
+    //   float t = (x - ax) / static_cast<float>(bx - ax);
+    //   int y = std::round(ay + (by - ay) * t);
+    //   renderer.Plot(x, y, r, g, b, a);
+    // }
+
+    // NOTE: third attempt
+    bool steep = std::abs(ax - bx) < std::abs(ay - by);
+    if (steep) {
+      std::swap(ax, ay);
+      std::swap(bx, by);
+    }
     if (ax > bx) {
-      std::swap(ax, by);
+      std::swap(ax, bx);
       std::swap(ay, by);
     }
-
     for (int x = ax; x <= bx; ++x) {
       float t = (x - ax) / static_cast<float>(bx - ax);
       int y = std::round(ay + (by - ay) * t);
-      texture_renderer.Plot(x, y, r, g, b, a);
+      if (steep) {
+        renderer.Plot(y, x, r, g, b, a);
+      } else {
+        renderer.Plot(x, y, r, g, b, a);
+      }
     }
   }
 
-  auto DrawTriangle(TextureRenderer& texture_renderer) -> void {
-    texture_renderer.BeginDrawing([](TextureRenderer& renderer, int width, int height) {
-      int ax =  7, ay =  3;
-      int bx = 12, by = 37;
-      int cx = 62, cy = 53;
+  auto DrawTriangle(TextureRenderer& renderer) -> void {
+    int ax =  7, ay =  3;
+    int bx = 12, by = 37;
+    int cx = 62, cy = 53;
 
-      renderer.Fill(0, 0, 0, 255);
+    renderer.Fill(0, 0, 0, 255);
 
-      Line(renderer, ax, ay, bx, by, 64, 128, 255, 255);
-      Line(renderer, cx, cy, bx, by, 0, 255, 0, 255);
-      Line(renderer, cx, cy, ax, ay, 255, 200, 0, 255);
-      Line(renderer, ax, ay, cx, cy, 255, 0, 0, 255);
+    Line(renderer, ax, ay, bx, by, 64, 128, 255, 255);
+    Line(renderer, cx, cy, bx, by, 0, 255, 0, 255);
+    Line(renderer, cx, cy, ax, ay, 255, 200, 0, 255);
+    Line(renderer, ax, ay, cx, cy, 255, 0, 0, 255);
 
-      renderer.Plot(ax, ay, 255, 255, 255, 255);
-      renderer.Plot(bx, by, 255, 255, 255, 255);
-      renderer.Plot(cx, cy, 255, 255, 255, 255);
-    });
+    renderer.Plot(ax, ay, 255, 255, 255, 255);
+    renderer.Plot(bx, by, 255, 255, 255, 255);
+    renderer.Plot(cx, cy, 255, 255, 255, 255);
   }
 }
 
@@ -136,9 +157,20 @@ bool Application::OnInitialize() {
 }
 
 void Application::OnUpdate(double delta_time) {
+  fps_queue[fps_idx] = delta_time;
+  fps_idx = (fps_idx + 1) % fps_queue.size();
+
+  double fps_sum = 0;
+  for (double val : fps_queue) {
+    fps_sum += val;
+  }
+  fps = 1.0 / (fps_sum / fps_queue.size());
+
   if (redraw) {
-    // FillWithNoise(*texture_renderer);
-    DrawTriangle(*texture_renderer);
+    texture_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      // FillWithNoise(*texture_renderer);
+      DrawTriangle(*texture_renderer);
+    });
     redraw = false;
   }
 }
@@ -150,6 +182,8 @@ void Application::OnRender() {
   {
     static bool show_scene = true;
     if (ImGui::Begin("Scene", &show_scene)) {
+      ImGui::Text("FPS: %6.1f", fps);
+
       ImDrawList* draw_list = ImGui::GetWindowDrawList();
       draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
       ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
