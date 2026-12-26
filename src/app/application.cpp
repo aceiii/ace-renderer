@@ -103,14 +103,14 @@ namespace {
       std::swap(ax, bx);
       std::swap(ay, by);
     }
+    float y = ay;
     for (int x = ax; x <= bx; ++x) {
-      float t = (x - ax) / static_cast<float>(bx - ax);
-      int y = std::round(ay + (by - ay) * t);
       if (steep) {
         renderer.Plot(y, x, r, g, b, a);
       } else {
         renderer.Plot(x, y, r, g, b, a);
       }
+      y += (by - ay) / static_cast<float>(bx - ax);
     }
   }
 
