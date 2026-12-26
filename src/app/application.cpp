@@ -5,6 +5,8 @@
 
 #include <expected>
 #include <iostream>
+#include <thread>
+#include <atomic>
 #include <argparse/argparse.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <spdlog/spdlog.h>
@@ -16,15 +18,18 @@ using namespace app;
 
 namespace {
   Texture bg_texture = nullptr;
-  std::unique_ptr<TextureRenderer> texture_renderer;
+  std::unique_ptr<TextureRenderer> texture_renderer{};
 
   std::array<double, 10> fps_queue;
   int fps_idx = 0;
   float fps = 0.0f;
 
   int num_lines = 2<<20;
-  double draw_time = 0.0;
   bool redraw = true;
+  std::atomic<double> draw_time = 0.0;
+  std::atomic<bool> drawing = false;
+  std::atomic<bool> drawing_done = false;
+  std::jthread draw_thread{};
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -181,16 +186,33 @@ void Application::OnUpdate(double delta_time) {
   fps = 1.0 / (fps_sum / fps_queue.size());
 
   if (redraw) {
-    static Timer timer;
-    texture_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
-      timer.Zero();
-      // FillWithNoise(*texture_renderer);
-      // DrawTriangle(*texture_renderer);
+    // static Timer timer;
+    // texture_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+    //   timer.Zero();
+    //   // FillWithNoise(*texture_renderer);
+    //   // DrawTriangle(*texture_renderer);
+    //   FillWithRandomLines(*texture_renderer);
+    //   draw_time = timer.Duration();
+    // });
+
+    drawing = true;
+    texture_renderer->Lock();
+    draw_thread = std::jthread{[](){
+      Timer timer;
       FillWithRandomLines(*texture_renderer);
       draw_time = timer.Duration();
-    });
+      drawing_done = true;
+    }};
+
     redraw = false;
   }
+
+  if (drawing && drawing_done) {
+    texture_renderer->Unlock();
+    drawing_done = false;
+    drawing = false;
+  }
+
 }
 
 void Application::OnRender() {
@@ -202,16 +224,25 @@ void Application::OnRender() {
     if (ImGui::Begin("Scene", &show_scene)) {
       ImGui::Text("FPS: %6.1f", fps);
       ImGui::NewLine();
-      ImGui::Text("Draw time: %.8lfs", draw_time);
+      ImGui::Text("Draw time: %.8lfs", draw_time.load());
       ImDrawList* draw_list = ImGui::GetWindowDrawList();
       draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
       ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
-      ImGui::NewLine();
 
-      ImGui::SliderInt("Lines", &num_lines, 1024, 2<<24);
+      const char* status = "Ready";
+      if (drawing && drawing_done) {
+        status = "Done";
+      } else if (drawing) {
+        status = "Drawing...";
+      }
+
+      ImGui::Text("Status: %s", status);
+      ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
+      ImGui::BeginDisabled(drawing.load());
       if (ImGui::Button("Redraw")) {
         redraw = true;
       }
+      ImGui::EndDisabled();
     }
     ImGui::End();
   }
