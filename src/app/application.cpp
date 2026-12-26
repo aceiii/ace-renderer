@@ -104,17 +104,17 @@ namespace {
       std::swap(ay, by);
     }
     int y = ay;
-    float error = 0.0f;
+    int error = 0;
     for (int x = ax; x <= bx; ++x) {
       if (steep) {
         renderer.Plot(y, x, r, g, b, a);
       } else {
         renderer.Plot(x, y, r, g, b, a);
       }
-      error += (by - ay) / static_cast<float>(bx - ax);
-      if (error > 0.5f) {
+      error += 2 * std::abs(by - ay);
+      if (error > bx - ax) {
         y += by > ay ? 1 : -1;
-        error -= 1.0f;
+        error -= 2 * (bx - ax);
       }
     }
   }
