@@ -21,6 +21,10 @@ set(SOURCE_FILES
     src/app/config_policy.cpp
     src/app/config_policy.hpp
     src/app/config.hpp
+    src/app/model.cpp
+    src/app/model.hpp
+    src/app/obj_loader.cpp
+    src/app/obj_loader.hpp
     src/app/timer.hpp
     src/app/texture_renderer.cpp
     src/app/texture_renderer.hpp

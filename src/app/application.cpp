@@ -2,6 +2,7 @@
 #include "app/timer.hpp"
 #include "app/texture.hpp"
 #include "app/texture_renderer.hpp"
+#include "app/obj_loader.hpp"
 
 #include <expected>
 #include <iostream>
@@ -30,6 +31,8 @@ namespace {
   std::atomic<bool> drawing = false;
   std::atomic<bool> drawing_done = false;
   std::jthread draw_thread{};
+
+  Model model;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -150,6 +153,9 @@ namespace {
 
 Application::Application(app::Config config) : config_{std::move(config)}
 {
+  if (auto res = magic_enum::enum_cast<spdlog::level>(config_.log_level)) {
+    spdlog::set_level(res.value());
+  }
 }
 
 bool Application::OnInitialize() {
@@ -176,6 +182,13 @@ bool Application::OnInitialize() {
   SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 0.5f, 15.5f);
   SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 15.5f, 0.5f);
   SDL_SetRenderTarget(GetRenderer(), nullptr);
+
+  if (auto res = ObjLoader::FromFile("assets/model/diablo3_pose.obj"); res.has_value()) {
+    model = std::move(res.value());
+    spdlog::info("Loaded model: num_verts={}, num_faces={}", model.NumVerts(), model.NumFaces());
+  } else {
+    spdlog::warn("Failed to load model: {}", res.error());
+  }
 
   return true;
 }
