@@ -1,6 +1,7 @@
-# SDL C++ Template
+# Ace Renderer
 
 
-TODO: Replace contents of this README file
+We're building a "tinyrenderer" based off the tutorial at https://haqr.eu/tinyrenderer/
 
-
+Instead of copying things exactly, we will be writing it our way.
+The whole point of this project is to learn and understand things.
