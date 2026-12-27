@@ -90,6 +90,10 @@ void SDLApplication::EndImguiFrame() {
   ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), context_->renderer);
 }
 
+void SDLApplication::Quit() {
+  context_->quit = true;
+}
+
 bool SDLApplication::Initialize() {
   context_ = std::make_unique<SDLApplication::Context>();
 
@@ -202,7 +206,6 @@ void SDLApplication::Render() {
   SDL_RenderClear(context_->renderer);
 
   OnRender();
-
 
   SDL_RenderPresent(context_->renderer);
 }

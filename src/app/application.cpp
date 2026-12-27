@@ -13,11 +13,16 @@
 #include <spdlog/spdlog.h>
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 
 
 using namespace app;
 
 namespace {
+  bool show_demo_window = false;
+  bool show_lines = true;
+  bool show_model = true;
+
   Texture bg_texture = nullptr;
   std::unique_ptr<TextureRenderer> texture_renderer{};
 
@@ -33,6 +38,9 @@ namespace {
   std::jthread draw_thread{};
 
   Model model;
+  std::unique_ptr<TextureRenderer> model_renderer{};
+  bool redraw_model = false;
+
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -175,6 +183,15 @@ bool Application::OnInitialize() {
     });
   }
 
+  if (auto res = CreateTexture(GetRenderer(), 800, 600); !res) {
+    spdlog::error("model texture: {}", res.error());
+    return false;
+  } else {
+    model_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
+      .flip_y = true,
+    });
+  }
+
   SDL_SetRenderTarget(GetRenderer(), bg_texture.get());
   SDL_SetRenderDrawColor(GetRenderer(), 21, 23, 24, 255);
   SDL_RenderClear(GetRenderer());
@@ -204,15 +221,6 @@ void Application::OnUpdate(double delta_time) {
   fps = 1.0 / (fps_sum / fps_queue.size());
 
   if (redraw) {
-    // static Timer timer;
-    // texture_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
-    //   timer.Zero();
-    //   // FillWithNoise(*texture_renderer);
-    //   // DrawTriangle(*texture_renderer);
-    //   FillWithRandomLines(*texture_renderer);
-    //   draw_time = timer.Duration();
-    // });
-
     drawing = true;
     texture_renderer->Lock();
     draw_thread = std::jthread{[](){
@@ -231,38 +239,119 @@ void Application::OnUpdate(double delta_time) {
     drawing = false;
   }
 
+  if (redraw_model) {
+    model_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      renderer.Fill(0, 0, 0, 255);
+
+      const float scale = 300.f;
+      const Vec3 center{width / 2.0f, height / 2.0f, 0};
+
+      for (const auto& face : model.GetFaces()) {
+        Vec3 a = (model.VertAt(face[0]) * scale) + center;
+        Vec3 b = (model.VertAt(face[1]) * scale) + center;
+        Vec3 c = (model.VertAt(face[2]) * scale) + center;
+
+        spdlog::trace("a=({}, {}, {})", a.x, a.y, a.z);
+        spdlog::trace("b=({}, {}, {})", b.x, b.y, b.z);
+        spdlog::trace("c=({}, {}, {})", c.x, c.y, c.z);
+
+        Line(renderer, a.x, a.y, b.x, b.y, 255, 0, 0, 255);
+        Line(renderer, a.x, a.y, c.x, c.y, 255, 0, 0, 255);
+        Line(renderer, b.x, b.y, c.x, c.y, 255, 0, 0, 255);
+      }
+    });
+    redraw_model = false;
+  }
 }
 
 void Application::OnRender() {
   SDL_RenderTextureTiled(GetRenderer(), bg_texture.get(), nullptr, 1.0, nullptr);
 
+  ImGuiKeyChord quit_chord = ImGuiMod_Ctrl | ImGuiKey_Q;
+
+  if (ImGui::Shortcut(quit_chord, ImGuiInputFlags_RouteGlobal)) {
+    Quit();
+  }
+
   BeginImguiFrame();
   {
-    static bool show_scene = true;
-    if (ImGui::Begin("Scene", &show_scene)) {
-      ImGui::Text("FPS: %6.1f", fps);
-      ImGui::NewLine();
-      ImGui::Text("Draw time: %.8lfs", draw_time.load());
-      ImDrawList* draw_list = ImGui::GetWindowDrawList();
-      draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-      ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
-
-      const char* status = "Ready";
-      if (drawing && drawing_done) {
-        status = "Done";
-      } else if (drawing) {
-        status = "Drawing...";
+    if (ImGui::BeginMainMenuBar()) {
+      if (ImGui::BeginMenu("File")) {
+        if (ImGui::MenuItem("Quit", ImGui::GetKeyChordName(quit_chord))) {
+          Quit();
+        }
+        ImGui::EndMenu();
+      }
+      if (ImGui::BeginMenu("View")) {
+        ImGui::EndMenu();
+      }
+      if (ImGui::BeginMenu("Window")) {
+        ImGui::MenuItem("Demo", nullptr, &show_demo_window);
+        ImGui::Separator();
+        ImGui::MenuItem("Lines", nullptr, &show_lines);
+        ImGui::MenuItem("Model", nullptr, &show_model);
+        ImGui::EndMenu();
+      }
+      if (ImGui::BeginMenu("Help")) {
+        ImGui::EndMenu();
       }
 
-      ImGui::Text("Status: %s", status);
-      ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
-      ImGui::BeginDisabled(drawing.load());
-      if (ImGui::Button("Redraw")) {
-        redraw = true;
-      }
-      ImGui::EndDisabled();
+      ImGui::EndMainMenuBar();
     }
-    ImGui::End();
+
+    if (show_demo_window) {
+      ImGui::ShowDemoWindow(&show_demo_window);
+    }
+
+    if (show_lines) {
+      if (ImGui::Begin("Lines", &show_lines)) {
+        ImGui::Text("FPS: %6.1f", fps);
+        ImGui::NewLine();
+        ImGui::Text("Draw time: %.8lfs", draw_time.load());
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
+        ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
+
+        const char* status = "Ready";
+        if (drawing && drawing_done) {
+          status = "Done";
+        } else if (drawing) {
+          status = "Drawing...";
+        }
+
+        ImGui::Text("Status: %s", status);
+        ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
+        ImGui::BeginDisabled(drawing.load());
+        if (ImGui::Button("Redraw")) {
+          redraw = true;
+        }
+        ImGui::EndDisabled();
+      }
+      ImGui::End();
+    }
+
+    if (show_model) {
+      if (ImGui::Begin("Model", &show_model)) {
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
+        ImGui::Image((ImTextureID)(intptr_t)model_renderer->GetTexture(), ImVec2(model_renderer->GetWidth() * 1.0f, model_renderer->GetHeight() * 1.0f));
+
+        const char* status = "Ready";
+        // if (drawing && drawing_done) {
+        //   status = "Done";
+        // } else if (drawing) {
+        //   status = "Drawing...";
+        // }
+
+        ImGui::Text("Status: %s", status);
+        ImGui::BeginDisabled(redraw_model);
+        if (ImGui::Button("Redraw")) {
+          redraw_model = true;
+        }
+        ImGui::EndDisabled();
+      }
+      ImGui::End();
+    }
   }
   EndImguiFrame();
 }
@@ -270,12 +359,11 @@ void Application::OnRender() {
 void Application::OnCleanup() {
   bg_texture = nullptr;
   texture_renderer = nullptr;
+  model_renderer = nullptr;
 }
 
 void Application::OnResize() {
-  // redraw = true;
 }
 
 void Application::OnMouseMove(platform::MouseMoveEvent event) {
-  // redraw = true;
 }

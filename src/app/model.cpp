@@ -34,3 +34,11 @@ size_t Model::NumVerts() const {
 size_t Model::NumFaces() const {
   return faces_.size();
 }
+
+const std::vector<Vec3>& Model::GetVerts() const {
+  return verts_;
+}
+
+const std::vector<Model::Face>& Model::GetFaces() const {
+  return faces_;
+}

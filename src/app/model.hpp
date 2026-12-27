@@ -25,6 +25,9 @@ public:
   size_t NumVerts() const;
   size_t NumFaces() const;
 
+  const std::vector<Vec3>& GetVerts() const;
+  const std::vector<Face>& GetFaces() const;
+
 private:
   std::vector<Vec3> verts_{};
   std::vector<Face> faces_{};
