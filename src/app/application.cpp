@@ -22,6 +22,7 @@ namespace {
   bool show_demo_window = false;
   bool show_lines_window = true;
   bool show_wireframe_window = true;
+  bool show_triangles_window = true;
 
   Texture bg_texture = nullptr;
   std::unique_ptr<TextureRenderer> texture_renderer{};
@@ -38,9 +39,11 @@ namespace {
   std::jthread draw_thread{};
 
   Model model;
-  std::unique_ptr<TextureRenderer> model_renderer{};
-  bool redraw_model = false;
+  std::unique_ptr<TextureRenderer> wireframe_renderer{};
+  bool redraw_wireframe = false;
 
+  std::unique_ptr<TextureRenderer> triangles_renderer{};
+  bool redraw_triangles = false;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -130,6 +133,12 @@ namespace {
     }
   }
 
+  auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    Line(renderer, ax, ay, bx, by, r, g, b, a);
+    Line(renderer, bx, by, cx, cy, r, g, b, a);
+    Line(renderer, cx, cy, ax, ay, r, g, b, a);
+  }
+
   auto DrawTriangle(TextureRenderer& renderer) -> void {
     int ax =  7, ay =  3;
     int bx = 12, by = 37;
@@ -187,7 +196,16 @@ bool Application::OnInitialize() {
     spdlog::error("model texture: {}", res.error());
     return false;
   } else {
-    model_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
+    wireframe_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
+      .flip_y = true,
+    });
+  }
+
+  if (auto res = CreateTexture(GetRenderer(), 128, 128); !res) {
+    spdlog::error("wireframe texture: {}", res.error());
+    return false;
+  } else {
+    triangles_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
       .flip_y = true,
     });
   }
@@ -239,8 +257,8 @@ void Application::OnUpdate(double delta_time) {
     drawing = false;
   }
 
-  if (redraw_model) {
-    model_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+  if (redraw_wireframe) {
+    wireframe_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
       renderer.Fill(0, 0, 0, 255);
 
       const float scale = 300.f;
@@ -260,7 +278,19 @@ void Application::OnUpdate(double delta_time) {
         Line(renderer, b.x, b.y, c.x, c.y, 255, 0, 0, 255);
       }
     });
-    redraw_model = false;
+    redraw_wireframe = false;
+  }
+
+  if (redraw_triangles) {
+    triangles_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      renderer.Fill(0, 0, 0, 255);
+
+      Triangle(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
+      Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
+      Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+    });
+
+    redraw_triangles = false;
   }
 }
 
@@ -290,6 +320,7 @@ void Application::OnRender() {
         ImGui::Separator();
         ImGui::MenuItem("01 - Lines", nullptr, &show_lines_window);
         ImGui::MenuItem("02 - Wireframe", nullptr, &show_wireframe_window);
+        ImGui::MenuItem("03 - Triangles", nullptr, &show_triangles_window);
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu("Help")) {
@@ -334,7 +365,7 @@ void Application::OnRender() {
       if (ImGui::Begin("02 - Wireframe", &show_wireframe_window)) {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
         draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-        ImGui::Image((ImTextureID)(intptr_t)model_renderer->GetTexture(), ImVec2(model_renderer->GetWidth() * 1.0f, model_renderer->GetHeight() * 1.0f));
+        ImGui::Image((ImTextureID)(intptr_t)wireframe_renderer->GetTexture(), ImVec2(wireframe_renderer->GetWidth() * 1.0f, wireframe_renderer->GetHeight() * 1.0f));
 
         const char* status = "Ready";
         // if (drawing && drawing_done) {
@@ -344,9 +375,32 @@ void Application::OnRender() {
         // }
 
         ImGui::Text("Status: %s", status);
-        ImGui::BeginDisabled(redraw_model);
+        ImGui::BeginDisabled(redraw_wireframe);
         if (ImGui::Button("Redraw")) {
-          redraw_model = true;
+          redraw_wireframe = true;
+        }
+        ImGui::EndDisabled();
+      }
+      ImGui::End();
+    }
+
+    if (show_triangles_window) {
+      if (ImGui::Begin("03 - Triangles", &show_triangles_window)) {
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
+        ImGui::Image((ImTextureID)(intptr_t)triangles_renderer->GetTexture(), ImVec2(triangles_renderer->GetWidth() * 2.0f, triangles_renderer->GetHeight() * 2.0f));
+
+        const char* status = "Ready";
+        // if (drawing && drawing_done) {
+        //   status = "Done";
+        // } else if (drawing) {
+        //   status = "Drawing...";
+        // }
+
+        ImGui::Text("Status: %s", status);
+        ImGui::BeginDisabled(redraw_triangles);
+        if (ImGui::Button("Redraw")) {
+          redraw_triangles = true;
         }
         ImGui::EndDisabled();
       }
@@ -359,7 +413,7 @@ void Application::OnRender() {
 void Application::OnCleanup() {
   bg_texture = nullptr;
   texture_renderer = nullptr;
-  model_renderer = nullptr;
+  wireframe_renderer = nullptr;
 }
 
 void Application::OnResize() {
