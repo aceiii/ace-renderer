@@ -44,6 +44,7 @@ namespace {
 
   std::unique_ptr<TextureRenderer> triangles_renderer{};
   bool redraw_triangles = false;
+  std::atomic<double> triangles_draw_time = 0.0;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -360,11 +361,15 @@ void Application::OnUpdate(double delta_time) {
 
   if (redraw_triangles) {
     triangles_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+      Timer timer;
+
       renderer.Fill(0, 0, 0, 255);
 
       Triangle(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
       Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
       Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+
+      triangles_draw_time = timer.Duration();
     });
 
     redraw_triangles = false;
@@ -463,6 +468,8 @@ void Application::OnRender() {
 
     if (show_triangles_window) {
       if (ImGui::Begin("03 - Triangles", &show_triangles_window)) {
+        ImGui::Text("Draw time: %.8lfs", triangles_draw_time.load());
+
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
         draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
         ImGui::Image((ImTextureID)(intptr_t)triangles_renderer->GetTexture(), ImVec2(triangles_renderer->GetWidth() * 2.0f, triangles_renderer->GetHeight() * 2.0f));
