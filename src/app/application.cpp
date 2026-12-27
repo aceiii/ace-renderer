@@ -20,8 +20,8 @@ using namespace app;
 
 namespace {
   bool show_demo_window = false;
-  bool show_lines = true;
-  bool show_model = true;
+  bool show_lines_window = true;
+  bool show_wireframe_window = true;
 
   Texture bg_texture = nullptr;
   std::unique_ptr<TextureRenderer> texture_renderer{};
@@ -288,8 +288,8 @@ void Application::OnRender() {
       if (ImGui::BeginMenu("Window")) {
         ImGui::MenuItem("Demo", nullptr, &show_demo_window);
         ImGui::Separator();
-        ImGui::MenuItem("Lines", nullptr, &show_lines);
-        ImGui::MenuItem("Model", nullptr, &show_model);
+        ImGui::MenuItem("01 - Lines", nullptr, &show_lines_window);
+        ImGui::MenuItem("02 - Wireframe", nullptr, &show_wireframe_window);
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu("Help")) {
@@ -303,8 +303,8 @@ void Application::OnRender() {
       ImGui::ShowDemoWindow(&show_demo_window);
     }
 
-    if (show_lines) {
-      if (ImGui::Begin("Lines", &show_lines)) {
+    if (show_lines_window) {
+      if (ImGui::Begin("01 - Lines", &show_lines_window)) {
         ImGui::Text("FPS: %6.1f", fps);
         ImGui::NewLine();
         ImGui::Text("Draw time: %.8lfs", draw_time.load());
@@ -330,8 +330,8 @@ void Application::OnRender() {
       ImGui::End();
     }
 
-    if (show_model) {
-      if (ImGui::Begin("Model", &show_model)) {
+    if (show_wireframe_window) {
+      if (ImGui::Begin("02 - Wireframe", &show_wireframe_window)) {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
         draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
         ImGui::Image((ImTextureID)(intptr_t)model_renderer->GetTexture(), ImVec2(model_renderer->GetWidth() * 1.0f, model_renderer->GetHeight() * 1.0f));
