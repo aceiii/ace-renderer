@@ -134,9 +134,86 @@ namespace {
   }
 
   auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
-    Line(renderer, ax, ay, bx, by, r, g, b, a);
-    Line(renderer, bx, by, cx, cy, r, g, b, a);
-    Line(renderer, cx, cy, ax, ay, r, g, b, a);
+    static constexpr auto line_points = [](int ax, int ay, int bx, int by) {
+      std::vector<std::pair<int, int>> points;
+      bool steep = std::abs(ax - bx) < std::abs(ay - by);
+      if (steep) {
+        std::swap(ax, ay);
+        std::swap(bx, by);
+      }
+      if (ax > bx) {
+        std::swap(ax, bx);
+        std::swap(ay, by);
+      }
+      int y = ay;
+      int error = 0;
+      for (int x = ax; x <= bx; ++x) {
+        if (steep) {
+          points.emplace_back(y, x);
+        } else {
+          points.emplace_back(x, y);
+        }
+        error += 2 * std::abs(by - ay);
+        if (error > bx - ax) {
+          y += by > ay ? 1 : -1;
+          error -= 2 * (bx - ax);
+        }
+      }
+      return points;
+    };
+
+    // sort
+    if (by < ay) {
+      std::swap(ax, bx);
+      std::swap(ay, by);
+    }
+    if (cy < ay) {
+      std::swap(ax, cx);
+      std::swap(ay, cy);
+    }
+    if (cy < by) {
+      std::swap(bx, cx);
+      std::swap(by, cy);
+    }
+
+    auto points_ab = line_points(ax, ay, bx, by);
+    auto points_ac = line_points(ax, ay, cx, cy);
+    auto points_bc = line_points(bx, by, cx, cy);
+
+    int min_y = ay;
+    int max_y = cy;
+    int diff_y = max_y - min_y + 1;
+
+    std::vector<std::vector<int>> vert_edges;
+    vert_edges.resize(diff_y);
+
+    for (const auto& [x, y] : points_ab) {
+      auto& pairs = vert_edges[y - min_y];
+      pairs.push_back(x);
+    }
+
+    for (const auto& [x, y] : points_ac) {
+      auto& pairs = vert_edges[y - min_y];
+      pairs.push_back(x);
+    }
+
+    for (const auto& [x, y] : points_bc) {
+      auto& pairs = vert_edges[y - min_y];
+      pairs.push_back(x);
+    }
+
+    int y = 0;
+    for (const auto& pairs : vert_edges) {
+      auto min_x = std::ranges::min(pairs);
+      auto max_x = std::ranges::max(pairs);
+
+      Line(renderer, min_x, y + min_y, max_x, y + min_y, r, g, b, a);
+      y += 1;
+    }
+
+    // Line(renderer, ax, ay, bx, by, r, g, b, a);
+    // Line(renderer, bx, by, cx, cy, r, g, b, a);
+    // Line(renderer, cx, cy, ax, ay, r, g, b, a);
   }
 
   auto DrawTriangle(TextureRenderer& renderer) -> void {
