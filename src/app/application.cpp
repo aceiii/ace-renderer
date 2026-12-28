@@ -30,6 +30,8 @@ namespace {
   int num_lines = 2<<20;
   Model model;
 
+  int triangle_mode = 0;
+
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
     switch (event_type) {
@@ -118,7 +120,7 @@ namespace {
     }
   }
 
-  auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+  auto Triangle2(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
     static constexpr auto line_points = [](int ax, int ay, int bx, int by) {
       std::vector<std::pair<int, int>> points;
       bool steep = std::abs(ax - bx) < std::abs(ay - by);
@@ -195,10 +197,46 @@ namespace {
       Line(renderer, min_x, y + min_y, max_x, y + min_y, r, g, b, a);
       y += 1;
     }
+  }
 
-    // Line(renderer, ax, ay, bx, by, r, g, b, a);
-    // Line(renderer, bx, by, cx, cy, r, g, b, a);
-    // Line(renderer, cx, cy, ax, ay, r, g, b, a);
+  auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    // sort
+    if (by < ay) {
+      std::swap(ax, bx);
+      std::swap(ay, by);
+    }
+    if (cy < ay) {
+      std::swap(ax, cx);
+      std::swap(ay, cy);
+    }
+    if (cy < by) {
+      std::swap(bx, cx);
+      std::swap(by, cy);
+    }
+
+    int total_height = cy - ay;
+
+    if (ay != by) {
+      int segment_height = by - ay;
+      for (int y = ay; y <= by; ++y) {
+        int x1 = ax + ((cx - ax) * (y - ay)) / total_height;
+        int x2 = ax + ((bx - ax) * (y - ay)) / segment_height;
+        for (int x = std::min(x1, x2); x < std::max(x1, x2); ++x) {
+          renderer.Plot(x, y, r, g, b, a);
+        }
+      }
+    }
+
+    if (by != cy) {
+      int segment_height = cy - by;
+      for (int y = by; y <= cy; ++y) {
+        int x1 = ax + ((cx - ax) * (y - ay)) / total_height;
+        int x2 = bx + ((cx - bx) * (y - by)) / segment_height;
+        for (int x = std::min(x1, x2); x < std::max(x1, x2); ++x) {
+          renderer.Plot(x, y, r, g, b, a);
+        }
+      }
+    }
   }
 
   auto DrawTriangle(TextureRenderer& renderer) -> void {
@@ -316,9 +354,19 @@ bool Application::OnInitialize() {
     .renderer = GetRenderer(),
     .on_redraw = [](TextureRenderer& renderer) {
       renderer.Fill(0, 0, 0, 255);
-      Triangle(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
-      Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
-      Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+
+      if (triangle_mode == 0) {
+        Triangle(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
+        Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
+        Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+      } else if (triangle_mode == 1) {
+        Triangle2(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
+        Triangle2(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
+        Triangle2(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+      }
+    },
+    .on_draw_ui = []() {
+      ImGui::SliderInt("Triangle draw mode", &triangle_mode, 0, 1);
     },
   }));
 
