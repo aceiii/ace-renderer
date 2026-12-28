@@ -20,31 +20,15 @@ using namespace app;
 
 namespace {
   bool show_demo_window = false;
-  bool show_lines_window = true;
-  bool show_wireframe_window = true;
-  bool show_triangles_window = true;
 
   Texture bg_texture = nullptr;
-  std::unique_ptr<TextureRenderer> texture_renderer{};
 
   std::array<double, 10> fps_queue;
   int fps_idx = 0;
   float fps = 0.0f;
 
   int num_lines = 2<<20;
-  bool redraw = true;
-  std::atomic<double> draw_time = 0.0;
-  std::atomic<bool> drawing = false;
-  std::atomic<bool> drawing_done = false;
-  std::jthread draw_thread{};
-
   Model model;
-  std::unique_ptr<TextureRenderer> wireframe_renderer{};
-  bool redraw_wireframe = false;
-
-  std::unique_ptr<TextureRenderer> triangles_renderer{};
-  bool redraw_triangles = false;
-  std::atomic<double> triangles_draw_time = 0.0;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -259,42 +243,15 @@ bool Application::OnInitialize() {
     return false;
   } else {
     bg_texture = std::move(*res);
-  }
 
-  if (auto res = CreateTexture(GetRenderer(), 64, 64); !res) {
-    spdlog::error("texture: {}", res.error());
-    return false;
-  } else {
-    texture_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
-      .flip_y = true,
-    });
+    SDL_SetRenderTarget(GetRenderer(), bg_texture.get());
+    SDL_SetRenderDrawColor(GetRenderer(), 21, 23, 24, 255);
+    SDL_RenderClear(GetRenderer());
+    SDL_SetRenderDrawColor(GetRenderer(), 51, 53, 54, 128);
+    SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 0.5f, 15.5f);
+    SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 15.5f, 0.5f);
+    SDL_SetRenderTarget(GetRenderer(), nullptr);
   }
-
-  if (auto res = CreateTexture(GetRenderer(), 800, 600); !res) {
-    spdlog::error("model texture: {}", res.error());
-    return false;
-  } else {
-    wireframe_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
-      .flip_y = true,
-    });
-  }
-
-  if (auto res = CreateTexture(GetRenderer(), 128, 128); !res) {
-    spdlog::error("wireframe texture: {}", res.error());
-    return false;
-  } else {
-    triangles_renderer = std::make_unique<TextureRenderer>(std::move(*res), TextureRenderer::Config{
-      .flip_y = true,
-    });
-  }
-
-  SDL_SetRenderTarget(GetRenderer(), bg_texture.get());
-  SDL_SetRenderDrawColor(GetRenderer(), 21, 23, 24, 255);
-  SDL_RenderClear(GetRenderer());
-  SDL_SetRenderDrawColor(GetRenderer(), 51, 53, 54, 128);
-  SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 0.5f, 15.5f);
-  SDL_RenderLine(GetRenderer(), 0.5f, 0.5f, 15.5f, 0.5f);
-  SDL_SetRenderTarget(GetRenderer(), nullptr);
 
   if (auto res = ObjLoader::FromFile("assets/model/diablo3_pose.obj"); res.has_value()) {
     model = std::move(res.value());
@@ -303,44 +260,32 @@ bool Application::OnInitialize() {
     spdlog::warn("Failed to load model: {}", res.error());
   }
 
-  return true;
-}
+  drawable_windows_.emplace_back(std::make_unique<DrawableWindow>(DrawableWindowConfig{
+    .title = "01 - Lines",
+    .width = 64,
+    .height = 64,
+    .scale = 4.0f,
+    .show_window = false,
+    .redraw_on_show = true,
+    .renderer = GetRenderer(),
+    .on_redraw = [](TextureRenderer& renderer) {
+      FillWithRandomLines(renderer);
+    },
+  }));
 
-void Application::OnUpdate(double delta_time) {
-  fps_queue[fps_idx] = delta_time;
-  fps_idx = (fps_idx + 1) % fps_queue.size();
-
-  double fps_sum = 0;
-  for (double val : fps_queue) {
-    fps_sum += val;
-  }
-  fps = 1.0 / (fps_sum / fps_queue.size());
-
-  if (redraw) {
-    drawing = true;
-    texture_renderer->Lock();
-    draw_thread = std::jthread{[](){
-      Timer timer;
-      FillWithRandomLines(*texture_renderer);
-      draw_time = timer.Duration();
-      drawing_done = true;
-    }};
-
-    redraw = false;
-  }
-
-  if (drawing && drawing_done) {
-    texture_renderer->Unlock();
-    drawing_done = false;
-    drawing = false;
-  }
-
-  if (redraw_wireframe) {
-    wireframe_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
+  drawable_windows_.emplace_back(std::make_unique<DrawableWindow>(DrawableWindowConfig{
+    .title = "02 - Wireframe",
+    .width = 800,
+    .height = 600,
+    .scale = 1.0f,
+    .show_window = true,
+    .redraw_on_show = true,
+    .renderer = GetRenderer(),
+    .on_redraw = [](TextureRenderer& renderer) {
       renderer.Fill(0, 0, 0, 255);
 
       const float scale = 300.f;
-      const Vec3 center{width / 2.0f, height / 2.0f, 0};
+      const Vec3 center{renderer.GetWidth() / 2.0f, renderer.GetHeight() / 2.0f, 0};
 
       for (const auto& face : model.GetFaces()) {
         Vec3 a = (model.VertAt(face[0]) * scale) + center;
@@ -355,24 +300,40 @@ void Application::OnUpdate(double delta_time) {
         Line(renderer, a.x, a.y, c.x, c.y, 255, 0, 0, 255);
         Line(renderer, b.x, b.y, c.x, c.y, 255, 0, 0, 255);
       }
-    });
-    redraw_wireframe = false;
-  }
+    },
+  }));
 
-  if (redraw_triangles) {
-    triangles_renderer->BeginDrawing([](TextureRenderer& renderer, int width, int height) {
-      Timer timer;
-
+  drawable_windows_.emplace_back(std::make_unique<DrawableWindow>(DrawableWindowConfig{
+    .title = "03 - Filled Triangles",
+    .width = 128,
+    .height = 128,
+    .scale = 1.0f,
+    .show_window = true,
+    .redraw_on_show = true,
+    .renderer = GetRenderer(),
+    .on_redraw = [](TextureRenderer& renderer) {
       renderer.Fill(0, 0, 0, 255);
-
       Triangle(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
       Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
       Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+    },
+  }));
 
-      triangles_draw_time = timer.Duration();
-    });
+  return true;
+}
 
-    redraw_triangles = false;
+void Application::OnUpdate(double delta_time) {
+  fps_queue[fps_idx] = delta_time;
+  fps_idx = (fps_idx + 1) % fps_queue.size();
+
+  double fps_sum = 0;
+  for (double val : fps_queue) {
+    fps_sum += val;
+  }
+  fps = 1.0 / (fps_sum / fps_queue.size());
+
+  for (auto& window : drawable_windows_) {
+    window->Update(delta_time);
   }
 }
 
@@ -400,9 +361,9 @@ void Application::OnRender() {
       if (ImGui::BeginMenu("Window")) {
         ImGui::MenuItem("Demo", nullptr, &show_demo_window);
         ImGui::Separator();
-        ImGui::MenuItem("01 - Lines", nullptr, &show_lines_window);
-        ImGui::MenuItem("02 - Wireframe", nullptr, &show_wireframe_window);
-        ImGui::MenuItem("03 - Triangles", nullptr, &show_triangles_window);
+        for (auto& window : drawable_windows_) {
+          ImGui::MenuItem(window->GetTitle().c_str(), nullptr, &window->ShowWindow());
+        }
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu("Help")) {
@@ -412,83 +373,30 @@ void Application::OnRender() {
       ImGui::EndMainMenuBar();
     }
 
+    ImGuiViewport* viewport = ImGui::GetMainViewport();
+    float height = ImGui::GetFrameHeight();
+
+    if (ImGui::BeginViewportSideBar("##MainStatusBar", viewport, ImGuiDir_Down, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar)) {
+      if (ImGui::BeginMenuBar()) {
+        std::string_view status_text = "Idle";
+        ImGui::Text("%s", status_text.data());
+
+        std::string right_text = fmt::format("FPS: {:6.1f}", fps);
+        float text_width = ImGui::CalcTextSize(right_text.c_str()).x;
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - text_width - ImGui::GetStyle().ItemSpacing.x);
+        ImGui::Text("%s", right_text.c_str());
+
+        ImGui::EndMenuBar();
+      }
+      ImGui::End();
+    }
+
     if (show_demo_window) {
       ImGui::ShowDemoWindow(&show_demo_window);
     }
 
-    if (show_lines_window) {
-      if (ImGui::Begin("01 - Lines", &show_lines_window)) {
-        ImGui::Text("FPS: %6.1f", fps);
-        ImGui::NewLine();
-        ImGui::Text("Draw time: %.8lfs", draw_time.load());
-        ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-        ImGui::Image((ImTextureID)(intptr_t)texture_renderer->GetTexture(), ImVec2(texture_renderer->GetWidth() * 4.0f, texture_renderer->GetHeight() * 4.0f));
-
-        const char* status = "Ready";
-        if (drawing && drawing_done) {
-          status = "Done";
-        } else if (drawing) {
-          status = "Drawing...";
-        }
-
-        ImGui::Text("Status: %s", status);
-        ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
-        ImGui::BeginDisabled(drawing.load());
-        if (ImGui::Button("Redraw")) {
-          redraw = true;
-        }
-        ImGui::EndDisabled();
-      }
-      ImGui::End();
-    }
-
-    if (show_wireframe_window) {
-      if (ImGui::Begin("02 - Wireframe", &show_wireframe_window)) {
-        ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-        ImGui::Image((ImTextureID)(intptr_t)wireframe_renderer->GetTexture(), ImVec2(wireframe_renderer->GetWidth() * 1.0f, wireframe_renderer->GetHeight() * 1.0f));
-
-        const char* status = "Ready";
-        // if (drawing && drawing_done) {
-        //   status = "Done";
-        // } else if (drawing) {
-        //   status = "Drawing...";
-        // }
-
-        ImGui::Text("Status: %s", status);
-        ImGui::BeginDisabled(redraw_wireframe);
-        if (ImGui::Button("Redraw")) {
-          redraw_wireframe = true;
-        }
-        ImGui::EndDisabled();
-      }
-      ImGui::End();
-    }
-
-    if (show_triangles_window) {
-      if (ImGui::Begin("03 - Triangles", &show_triangles_window)) {
-        ImGui::Text("Draw time: %.8lfs", triangles_draw_time.load());
-
-        ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
-        ImGui::Image((ImTextureID)(intptr_t)triangles_renderer->GetTexture(), ImVec2(triangles_renderer->GetWidth() * 2.0f, triangles_renderer->GetHeight() * 2.0f));
-
-        const char* status = "Ready";
-        // if (drawing && drawing_done) {
-        //   status = "Done";
-        // } else if (drawing) {
-        //   status = "Drawing...";
-        // }
-
-        ImGui::Text("Status: %s", status);
-        ImGui::BeginDisabled(redraw_triangles);
-        if (ImGui::Button("Redraw")) {
-          redraw_triangles = true;
-        }
-        ImGui::EndDisabled();
-      }
-      ImGui::End();
+    for (auto& window : drawable_windows_) {
+      window->Render();
     }
   }
   EndImguiFrame();
@@ -496,8 +404,6 @@ void Application::OnRender() {
 
 void Application::OnCleanup() {
   bg_texture = nullptr;
-  texture_renderer = nullptr;
-  wireframe_renderer = nullptr;
 }
 
 void Application::OnResize() {

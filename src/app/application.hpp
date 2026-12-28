@@ -1,7 +1,11 @@
 #pragma once
 
+#include "app/config_policy.hpp"
+#include "app/drawable_window.hpp"
 #include "platform/sdl_application.hpp"
-#include "config_policy.hpp"
+
+#include <vector>
+
 
 namespace app {
 
@@ -20,6 +24,7 @@ namespace app {
 
   private:
     app::Config config_;
+    std::vector<std::unique_ptr<DrawableWindow>> drawable_windows_;
   };
 
 }

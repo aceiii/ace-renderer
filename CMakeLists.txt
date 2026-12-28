@@ -21,6 +21,8 @@ set(SOURCE_FILES
     src/app/config_policy.cpp
     src/app/config_policy.hpp
     src/app/config.hpp
+    src/app/drawable_window.cpp
+    src/app/drawable_window.hpp
     src/app/model.cpp
     src/app/model.hpp
     src/app/obj_loader.cpp
