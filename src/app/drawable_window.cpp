@@ -14,6 +14,7 @@ DrawableWindow::DrawableWindow(DrawableWindowConfig config) {
   show_window_ = config.show_window;
   redraw_on_show_window_ = config.redraw_on_show;
   on_redraw_ = std::move(config.on_redraw);
+  on_draw_ui_ = std::move(config.on_draw_ui);
 
   if (auto res = CreateTexture(config.renderer, width_, height_)) {
     texture_renderer_ = std::make_unique<TextureRenderer>(std::move(res.value()), TextureRenderer::Config{
@@ -92,7 +93,11 @@ void DrawableWindow::Render() {
       }
 
       ImGui::Text("Status: %s", status);
-      // ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
+
+      if (on_draw_ui_) {
+        on_draw_ui_();
+      }
+
       ImGui::BeginDisabled(drawing_.load());
       if (ImGui::Button("Redraw")) {
         redraw_ = true;

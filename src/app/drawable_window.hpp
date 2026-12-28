@@ -11,6 +11,7 @@
 
 
 using DrawableCallback = std::function<void(TextureRenderer& texture_renderer)>;
+using UiCallback = std::function<void()>;
 
 struct DrawableWindowConfig {
   std::string title;
@@ -21,6 +22,7 @@ struct DrawableWindowConfig {
   bool redraw_on_show;
   SDL_Renderer* renderer;
   DrawableCallback on_redraw;
+  UiCallback on_draw_ui;
 };
 
 
@@ -44,6 +46,7 @@ private:
   size_t height_{};
   float scale_{};
   DrawableCallback on_redraw_{};
+  UiCallback on_draw_ui_{};
 
   bool window_visible_{false};
   bool show_window_{false};

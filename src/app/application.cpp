@@ -271,6 +271,9 @@ bool Application::OnInitialize() {
     .on_redraw = [](TextureRenderer& renderer) {
       FillWithRandomLines(renderer);
     },
+    .on_draw_ui = []() {
+      ImGui::SliderInt("Lines", &num_lines, 1024, 1<<24);
+    },
   }));
 
   drawable_windows_.emplace_back(std::make_unique<DrawableWindow>(DrawableWindowConfig{
