@@ -7,7 +7,6 @@
 #include <expected>
 #include <iostream>
 #include <thread>
-#include <atomic>
 #include <argparse/argparse.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <spdlog/spdlog.h>
@@ -199,7 +198,7 @@ namespace {
     }
   }
 
-  auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+  auto Triangle1(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
     // sort
     if (by < ay) {
       std::swap(ax, bx);
@@ -235,6 +234,31 @@ namespace {
         for (int x = std::min(x1, x2); x < std::max(x1, x2); ++x) {
           renderer.Plot(x, y, r, g, b, a);
         }
+      }
+    }
+  }
+
+  inline auto SignedTriangleArea(int ax, int ay, int bx, int by, int cx, int cy) -> double {
+    return 0.5 * ((by - ay) * (bx + ax) + (cy - by) * (cx + bx) + (ay - cy) * (ax + cx));
+  }
+
+  auto Triangle(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    int min_x = std::min(std::min(ax, bx), cx);
+    int max_x = std::max(std::max(ax, bx), cx);
+    int min_y = std::min(std::min(ay, by), cy);
+    int max_y = std::max(std::max(ay, by), cy);
+    double total_area = SignedTriangleArea(ax, ay, bx, by, cx, cy);
+
+    for (int y = min_y; y < max_y; ++y) {
+      for (int x = min_x; x < max_x; ++x) {
+        double alpha = SignedTriangleArea(x, y, bx, by, cx, cy) / total_area;
+        double beta = SignedTriangleArea(x, y, cx, cy, ax, ay) / total_area;
+        double gamma = SignedTriangleArea(x, y, ax, ay, bx, by) / total_area;
+        if (alpha < 0 || beta < 0 || gamma < 0) {
+          continue;
+        }
+
+        renderer.Plot(x, y, r, g, b, a);
       }
     }
   }
@@ -360,13 +384,17 @@ bool Application::OnInitialize() {
         Triangle(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
         Triangle(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
       } else if (triangle_mode == 1) {
+        Triangle1(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
+        Triangle1(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
+        Triangle1(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+      } else if (triangle_mode == 2) {
         Triangle2(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
         Triangle2(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
         Triangle2(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
       }
     },
     .on_draw_ui = []() {
-      ImGui::SliderInt("Triangle draw mode", &triangle_mode, 0, 1);
+      ImGui::SliderInt("Triangle draw mode", &triangle_mode, 0, 2);
     },
   }));
 
