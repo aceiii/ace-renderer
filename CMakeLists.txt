@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.21)
 
 project(ace-renderer VERSION 0.0.1 LANGUAGES CXX)
 
@@ -44,6 +44,7 @@ add_subdirectory(external/spdlog EXCLUDE_FROM_ALL)
 add_subdirectory(external/argparse EXCLUDE_FROM_ALL)
 add_subdirectory(external/magic_enum EXCLUDE_FROM_ALL)
 add_subdirectory(external/tomlplusplus EXCLUDE_FROM_ALL)
+add_subdirectory(external/onetbb EXCLUDE_FROM_ALL)
 
 add_executable(${EXE_NAME} ${SOURCE_FILES})
 
@@ -55,3 +56,4 @@ target_link_libraries(${EXE_NAME} PRIVATE argparse::argparse)
 target_link_libraries(${EXE_NAME} PRIVATE magic_enum::magic_enum)
 target_link_libraries(${EXE_NAME} PRIVATE tomlplusplus::tomlplusplus)
 target_link_libraries(${EXE_NAME} PRIVATE imgui::imgui)
+target_link_libraries(${EXE_NAME} PRIVATE TBB::tbb)

@@ -13,6 +13,7 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <oneapi/tbb.h>
 
 
 using namespace app;
@@ -263,6 +264,29 @@ namespace {
     }
   }
 
+  auto Triangle3(TextureRenderer& renderer, int ax, int ay, int bx, int by, int cx, int cy, uint8_t r, uint8_t g, uint8_t b, uint8_t a) -> void {
+    int min_x = std::min(std::min(ax, bx), cx);
+    int max_x = std::max(std::max(ax, bx), cx);
+    int min_y = std::min(std::min(ay, by), cy);
+    int max_y = std::max(std::max(ay, by), cy);
+    double total_area = SignedTriangleArea(ax, ay, bx, by, cx, cy);
+
+    oneapi::tbb::parallel_for(oneapi::tbb::blocked_range2d<int>(min_y, max_y, min_x, max_x), [=, &renderer](const auto& range) {
+      for (int y = range.rows().begin(); y < range.rows().end(); ++y) {
+        for (int x = range.cols().begin(); x < range.cols().end(); ++x) {
+          double alpha = SignedTriangleArea(x, y, bx, by, cx, cy) / total_area;
+          double beta = SignedTriangleArea(x, y, cx, cy, ax, ay) / total_area;
+          double gamma = SignedTriangleArea(x, y, ax, ay, bx, by) / total_area;
+          if (alpha < 0 || beta < 0 || gamma < 0) {
+            continue;
+          }
+
+          renderer.Plot(x, y, r, g, b, a);
+        }
+      }
+    });
+  }
+
   auto DrawTriangle(TextureRenderer& renderer) -> void {
     int ax =  7, ay =  3;
     int bx = 12, by = 37;
@@ -391,10 +415,14 @@ bool Application::OnInitialize() {
         Triangle2(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
         Triangle2(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
         Triangle2(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
+      } else if (triangle_mode == 3) {
+        Triangle3(renderer, 7, 45, 35, 100, 45, 60, 255, 0, 0, 255);
+        Triangle3(renderer, 120, 35, 90, 5, 45, 110, 255, 255, 255, 255);
+        Triangle3(renderer, 115, 83, 80, 90, 85, 120, 0, 255, 0, 255);
       }
     },
     .on_draw_ui = []() {
-      ImGui::SliderInt("Triangle draw mode", &triangle_mode, 0, 2);
+      ImGui::SliderInt("Triangle draw mode", &triangle_mode, 0, 3);
     },
   }));
 
