@@ -19,3 +19,6 @@
 [submodule "external/SDL"]
 	path = external/SDL
 	url = https://github.com/libsdl-org/SDL.git
+[submodule "external/onetbb"]
+	path = external/onetbb
+	url = https://github.com/uxlfoundation/oneTBB.git
