@@ -5,9 +5,11 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <memory>
 #include <string>
 #include <thread>
+#include <SDL3/SDL_pixels.h>
 
 
 using DrawableCallback = std::function<void(TextureRenderer& texture_renderer)>;
@@ -23,6 +25,7 @@ struct DrawableWindowConfig {
   SDL_Renderer* renderer;
   DrawableCallback on_redraw;
   UiCallback on_draw_ui;
+  std::optional<SDL_PixelFormat> pixel_format;
 };
 
 
@@ -39,6 +42,8 @@ public:
   void Cancel();
   void Update(double delta_time);
   void Render();
+
+  bool ImGuiMenuItem();
 
 private:
   std::string title_{};

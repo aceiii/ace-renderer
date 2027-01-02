@@ -14,6 +14,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <oneapi/tbb.h>
+#include <blend2d/blend2d.h>
 
 
 using namespace app;
@@ -31,6 +32,8 @@ namespace {
   Model model;
 
   int triangle_mode = 0;
+
+  std::unique_ptr<DrawableWindow> blend2d_demo_window;
 
   auto EventName(Uint32 event_type) -> std::string_view {
     static std::string buffer;
@@ -346,6 +349,59 @@ bool Application::OnInitialize() {
     spdlog::warn("Failed to load model: {}", res.error());
   }
 
+  blend2d_demo_window = std::make_unique<DrawableWindow>(DrawableWindowConfig{
+    .title = "Blend2D Demo",
+    .width = 480,
+    .height = 480,
+    .scale = 1.0f,
+    .show_window = false,
+    .redraw_on_show = true,
+    .renderer = GetRenderer(),
+    .pixel_format = SDL_PIXELFORMAT_ARGB8888,
+    .on_redraw = [](TextureRenderer& renderer) {
+      int width = renderer.GetWidth();
+      int height = renderer.GetHeight();
+
+      BLImage bl_image;
+      bl_image.create_from_data_mut(width, height, BL_FORMAT_PRGB32, renderer.PixelData(), renderer.GetPitch());
+
+      BLContext ctx(bl_image);
+
+      {
+        BLGradient linear(BLLinearGradientValues(0, 0, 0, 480));
+        linear.add_stop(0.0, BLRgba32(0xFFFFFFFF));
+        linear.add_stop(0.5, BLRgba32(0xFF5FAFDF));
+        linear.add_stop(1.0, BLRgba32(0xFF2F5FDF));
+
+        ctx.set_fill_style(linear);
+        ctx.fill_round_rect(40.0, 40.0, 400.0, 400.0, 45.5);
+      }
+
+      {
+        BLGradient linear(BLLinearGradientValues(0, 0, 0, 480));
+        linear.add_stop(0.0, BLRgba32(0xFFFFFFFF));
+        linear.add_stop(0.5, BLRgba32(0xFFFF1F7F));
+        linear.add_stop(1.0, BLRgba32(0xFF1F7FFF));
+
+        BLPath path;
+        path.move_to(119, 49);
+        path.cubic_to(259, 29, 99, 279, 275, 267);
+        path.cubic_to(537, 245, 300, -170, 274, 430);
+        path.transform(BLMatrix2D::make_scaling(0.8));
+        path.transform(BLMatrix2D::make_translation(45, 45));
+
+        ctx.set_stroke_width(15);
+        ctx.set_stroke_start_cap(BL_STROKE_CAP_ROUND);
+        ctx.set_stroke_end_cap(BL_STROKE_CAP_BUTT);
+        ctx.stroke_path(path, linear);
+      }
+
+      ctx.end();
+    },
+    .on_draw_ui = []() {
+    },
+  });
+
   drawable_windows_.emplace_back(std::make_unique<DrawableWindow>(DrawableWindowConfig{
     .title = "01 - Lines",
     .width = 64,
@@ -442,6 +498,8 @@ void Application::OnUpdate(double delta_time) {
   for (auto& window : drawable_windows_) {
     window->Update(delta_time);
   }
+
+  blend2d_demo_window->Update(delta_time);
 }
 
 void Application::OnRender() {
@@ -467,6 +525,7 @@ void Application::OnRender() {
       }
       if (ImGui::BeginMenu("Window")) {
         ImGui::MenuItem("Demo", nullptr, &show_demo_window);
+        blend2d_demo_window->ImGuiMenuItem();
         ImGui::Separator();
         for (auto& window : drawable_windows_) {
           ImGui::MenuItem(window->GetTitle().c_str(), nullptr, &window->ShowWindow());
@@ -501,6 +560,8 @@ void Application::OnRender() {
     if (show_demo_window) {
       ImGui::ShowDemoWindow(&show_demo_window);
     }
+
+    blend2d_demo_window->Render();
 
     for (auto& window : drawable_windows_) {
       window->Render();

@@ -16,7 +16,9 @@ DrawableWindow::DrawableWindow(DrawableWindowConfig config) {
   on_redraw_ = std::move(config.on_redraw);
   on_draw_ui_ = std::move(config.on_draw_ui);
 
-  if (auto res = CreateTexture(config.renderer, width_, height_)) {
+  SDL_PixelFormat pixel_format = config.pixel_format.value_or(kTextureDefaultPixelFormat);
+
+  if (auto res = CreateTexture(config.renderer, width_, height_, pixel_format)) {
     texture_renderer_ = std::make_unique<TextureRenderer>(std::move(res.value()), TextureRenderer::Config{
       .flip_y = true,
     });
@@ -108,3 +110,6 @@ void DrawableWindow::Render() {
   }
 }
 
+bool DrawableWindow::ImGuiMenuItem() {
+  return ImGui::MenuItem(title_.c_str(), nullptr, &show_window_);
+}
